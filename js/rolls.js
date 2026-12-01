@@ -440,6 +440,13 @@ async function wizardStep1(wiz, root = view) {
     <div class="wizfoot"><p class="hint namehint" id="nameHint" hidden>Gib der Rolle noch einen Namen.</p>${NEXT_BTN('next', 'Film in die Kamera legen', true)}</div>`;
   const renderExp = () => {
     const cam = cams.find(c => c.id === wiz.cameraId);
+    // v286: selbst gespulte Patrone aus dem Kühlschrank: nur ihre Bildzahl und dieselbe mit einem Bild extra
+    const fe = wiz.fridgeId && root.querySelector(`[data-fridge="${wiz.fridgeId}"]`), spN = fe?.dataset.exp;
+    if (spN && wiz.format !== '120') {
+      if (![spN, spN + '+1'].includes(wiz.expChoice)) wiz.expChoice = spN;
+      root.querySelector('#exp').innerHTML = [spN, spN + '+1'].map(n => `<button type="button" class="chip${/\+1$/.test(n) ? ' bonuschip' : ''}${wiz.expChoice === n ? ' on' : ''}" data-n="${n}">${n}</button>`).join('');
+      return;
+    }
     const options = expOptions(wiz, cam);
     // Mittelformat: Anzahl steht durch die Kamera fest, daher kein freies Feld
     root.querySelector('#exp').innerHTML = wiz.format === '120'

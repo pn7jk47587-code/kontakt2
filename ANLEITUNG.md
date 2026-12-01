@@ -1108,3 +1108,6 @@ Beim Film in den Kühlschrank legen gibt es für 135 das Feld „Selbst gespult,
 
 ## v285: „Gespult“ als eigener Knopf
 Das Feld für die Bildzahl erscheint erst nach Tippen auf den neuen fünften Knopf „Gespult“ in der Formatreihe (Symbol: Bulk Loader mit Kurbeldeckel und Patrone). „Gespult“ legt eine 135er-Patrone an. Ohne Bildzahl lässt sich nicht speichern. Beim Bearbeiten eines gespulten Eintrags ist der Knopf schon aktiv.
+
+## v286: Gespulte Patrone legt die Bildzahl fest
+Wählt man beim Film einlegen eine selbst gespulte Patrone aus dem Kühlschrank, zeigt „Anzahl Frames“ nur zwei Knöpfe: die gespulte Bildzahl und dieselbe mit einem Bild extra (z. B. „27“ und „27+1“). Kein freies Zahlenfeld. Die gespulte Zahl ist vorausgewählt.
