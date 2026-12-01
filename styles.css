@@ -3039,3 +3039,5 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* v284: selbst gespult neben der Anzahl */
 .frgrid .frspool > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* v285: fünf Formatknöpfe im Kühlschrank-Dialog (mit „Gespult“) */
+#frFmt { gap: 10px; }

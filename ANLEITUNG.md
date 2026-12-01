@@ -1105,3 +1105,6 @@ Bei „Ort“ und „Tag“ für mehrere Fotos werden nur Fotos ohne diese Angab
 
 ## v284: Selbst gespulte Patronen ohne Meterware
 Beim Film in den Kühlschrank legen gibt es für 135 das Feld „Selbst gespult, Bilder“ neben der Anzahl. Ist es ausgefüllt, gilt der Eintrag als selbst gespulte Patrone mit dieser Bildzahl (`spooled`, `exposures`), genau wie Patronen aus dem Bulk Loader, nur ohne zugehörige Meterware. Gedacht für geschenkte, fertig gespulte Rollen. Beim Einlegen übernimmt die App die Bildzahl. Leer lassen heißt gekaufte Patrone.
+
+## v285: „Gespult“ als eigener Knopf
+Das Feld für die Bildzahl erscheint erst nach Tippen auf den neuen fünften Knopf „Gespult“ in der Formatreihe (Symbol: Bulk Loader mit Kurbeldeckel und Patrone). „Gespult“ legt eine 135er-Patrone an. Ohne Bildzahl lässt sich nicht speichern. Beim Bearbeiten eines gespulten Eintrags ist der Knopf schon aktiv.

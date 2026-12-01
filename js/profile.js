@@ -521,11 +521,15 @@ function setupLightSettings(root) {
   mark();
 }
 
+// v285: Bulk Loader (Tageslichtlader mit Kurbel und Patrone) für „selbst gespult“
+const LOADER_IC = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="4.5" width="15" height="15.5" rx="2.5"/><circle cx="9.3" cy="12.2" r="5"/><path d="M9.3 12.2l3-3"/><circle cx="12.9" cy="8.6" r="1.1" fill="currentColor"/><rect x="17.2" y="9.5" width="5" height="7.5" rx="1.4"/><path d="M19.7 9.5V8"/></svg>';
 async function openFridgeModal(entry, fromBtn) {
   const isNew = !entry;
   entry = entry || { id: U.uid(), count: 1, format: '135', boughtAt: U.today() };
   const stocks = (await DB.all('stocks')).filter(s => s.id !== 'film-unbekannt').sort((a, b) => U.stockLabel(a).localeCompare(U.stockLabel(b)));
   const current = stocks.find(s => s.id === entry.stockId);
+  // v285: „Gespult“ ist ein eigener Knopf in der Formatreihe. Erst dann erscheint das Feld für die Bildzahl.
+  let spoolMode = entry.format === '135' && !!entry.spooled;
   const ov = document.createElement('div');
   ov.className = 'modalbg';
   const slotHtml = async st => `<span class="frslotart">${await filmArt(st, 40, entry.format === 'bulk')}</span><span class="frslottxt"><b>${U.esc(U.stockLabel(st))}</b><span class="frowchips"><span>ISO ${U.esc(st.isoLabel || st.boxIso || '?')}</span><span>${SW_TYPES.includes(st.type) ? 'SW' : 'Farbe'}</span><span>${entry.format === 'bulk' ? 'Meterware' : FORMAT_LABEL[entry.format]}</span></span></span>`;
@@ -534,10 +538,11 @@ async function openFridgeModal(entry, fromBtn) {
   ov.innerHTML = `
     <div class="modal frmodal" role="dialog" aria-modal="true" aria-label="${isNew ? 'Film in den Kühlschrank legen' : 'Film im Kühlschrank bearbeiten'}">
       <div class="seggroup fmtpick" id="frFmt">
-        <button type="button" class="seg${entry.format === '135' ? ' on' : ''}" data-f="135" aria-label="Kleinbild">${ART.fmt135}<span>135</span></button>
+        <button type="button" class="seg${entry.format === '135' && !spoolMode ? ' on' : ''}" data-f="135" aria-label="Kleinbild">${ART.fmt135}<span>135</span></button>
         <button type="button" class="seg${entry.format === '120' ? ' on' : ''}" data-f="120" aria-label="Mittelformat">${ART.fmt120}<span>120</span></button>
         <button type="button" class="seg${entry.format === 'gross' ? ' on' : ''}" data-f="gross" aria-label="Planfilm für Großformat">${ART.fmtGross}<span>Planfilm</span></button>
         <button type="button" class="seg${entry.format === 'bulk' ? ' on' : ''}" data-f="bulk" aria-label="Meterware zum Selbstspulen">${BULK.IC}<span>Meter</span></button>
+        <button type="button" class="seg${spoolMode ? ' on' : ''}" data-f="spool" aria-label="Selbst gespulte Patrone">${LOADER_IC}<span>Gespult</span></button>
       </div>
       ${isNew ? `
         <div class="frslot empty" id="frSlot" aria-live="polite" hidden></div>
@@ -549,7 +554,7 @@ async function openFridgeModal(entry, fromBtn) {
           <div class="stepper"><button type="button" id="frMinus" aria-label="weniger">−</button><span id="frCount">${entry.count}</span><button type="button" id="frPlus" aria-label="mehr">+</button></div>
         </div>
         <label class="fld" id="frLenFld" ${entry.format === 'bulk' ? '' : 'hidden'}><span>Länge (m)</span><input id="frLen" inputmode="decimal" value="${entry.lengthM != null ? String(entry.lengthM).replace('.', ',') : ''}"></label>
-        <label class="fld frspool" id="frSpFld" ${entry.format === '135' ? '' : 'hidden'}><span>Selbst gespult, Bilder</span><input id="frSp" type="number" inputmode="numeric" min="1" max="99" value="${entry.spooled && entry.exposures ? entry.exposures : ''}"></label>
+        <label class="fld frspool" id="frSpFld" ${spoolMode ? '' : 'hidden'}><span>Bilder pro Rolle</span><input id="frSp" type="number" inputmode="numeric" min="1" max="99" value="${entry.spooled && entry.exposures ? entry.exposures : ''}"></label>
         <label class="fld"><span>Preis (€)</span><input id="frPrice" inputmode="decimal" value="${entry.price != null ? String(entry.price).replace('.', ',') : ''}"></label>
         <label class="fld"><span>Gekauft am</span><input type="date" id="frBought" value="${entry.boughtAt || ''}"></label>
         <label class="fld"><span>Läuft ab</span><input type="month" id="frExp" value="${U.esc(entry.expiresAt || '')}"></label>
@@ -606,9 +611,11 @@ async function openFridgeModal(entry, fromBtn) {
   });
   $('frFmt').addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return;
-    entry.format = b.dataset.f;
+    spoolMode = b.dataset.f === 'spool';
+    entry.format = spoolMode ? '135' : b.dataset.f;
     $('frLenFld').hidden = entry.format !== 'bulk';
-    $('frSpFld').hidden = entry.format !== '135';
+    $('frSpFld').hidden = !spoolMode;
+    if (spoolMode && !$('frSp').value) setTimeout(() => $('frSp').focus(), 50);
     ov.querySelectorAll('#frFmt .seg').forEach(x => x.classList.toggle('on', x === b));
     filter();
     const chosen = ov.querySelector('.fropt.on');
@@ -626,7 +633,7 @@ async function openFridgeModal(entry, fromBtn) {
     else { delete entry.lengthM; }
     // v284: selbst gespulte Patronen ohne eigene Meterware (z. B. geschenkt). Bildzahl wie bei Patronen aus dem Bulk Loader.
     const sp = parseInt($('frSp').value, 10);
-    if (entry.format === '135' && sp > 0 && sp < 100) { entry.spooled = true; entry.exposures = sp; }
+    if (spoolMode) { if (!(sp > 0 && sp < 100)) { U.toast('Bilder pro Rolle eintragen'); return; } entry.spooled = true; entry.exposures = sp; }
     else if (entry.spooled) { delete entry.spooled; delete entry.exposures; }
     if (isNew) entry.bought = entry.count;
     else if (entry.count > startCount) entry.bought = (entry.bought ?? startCount) + (entry.count - startCount);
