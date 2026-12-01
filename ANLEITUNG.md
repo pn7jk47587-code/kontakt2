@@ -1102,3 +1102,6 @@ Bei „Ort“ und „Tag“ für mehrere Fotos werden nur Fotos ohne diese Angab
 
 ## v283: Ort und Tag für mehrere Fotos mit Haken bestätigen
 „Ort“ und „Tag“ merken die Auswahl nur vor. Die Knöpfe zeigen dann den gewählten Ort bzw. Tag. Über der Leiste steht, wie viele der ausgewählten Fotos die Angabe bekommen („Tag für 3 von 5“). Fotos mit vorhandenem Ort oder Tag behalten ihn, dazu zählen auch Fotos, die beim Fotografieren mit dem großen Knopf schon eine Zeit bekommen haben. Gespeichert wird erst mit dem Haken rechts.
+
+## v284: Selbst gespulte Patronen ohne Meterware
+Beim Film in den Kühlschrank legen gibt es für 135 das Feld „Selbst gespult, Bilder“ neben der Anzahl. Ist es ausgefüllt, gilt der Eintrag als selbst gespulte Patrone mit dieser Bildzahl (`spooled`, `exposures`), genau wie Patronen aus dem Bulk Loader, nur ohne zugehörige Meterware. Gedacht für geschenkte, fertig gespulte Rollen. Beim Einlegen übernimmt die App die Bildzahl. Leer lassen heißt gekaufte Patrone.

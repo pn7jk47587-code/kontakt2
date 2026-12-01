@@ -549,6 +549,7 @@ async function openFridgeModal(entry, fromBtn) {
           <div class="stepper"><button type="button" id="frMinus" aria-label="weniger">−</button><span id="frCount">${entry.count}</span><button type="button" id="frPlus" aria-label="mehr">+</button></div>
         </div>
         <label class="fld" id="frLenFld" ${entry.format === 'bulk' ? '' : 'hidden'}><span>Länge (m)</span><input id="frLen" inputmode="decimal" value="${entry.lengthM != null ? String(entry.lengthM).replace('.', ',') : ''}"></label>
+        <label class="fld frspool" id="frSpFld" ${entry.format === '135' ? '' : 'hidden'}><span>Selbst gespult, Bilder</span><input id="frSp" type="number" inputmode="numeric" min="1" max="99" value="${entry.spooled && entry.exposures ? entry.exposures : ''}"></label>
         <label class="fld"><span>Preis (€)</span><input id="frPrice" inputmode="decimal" value="${entry.price != null ? String(entry.price).replace('.', ',') : ''}"></label>
         <label class="fld"><span>Gekauft am</span><input type="date" id="frBought" value="${entry.boughtAt || ''}"></label>
         <label class="fld"><span>Läuft ab</span><input type="month" id="frExp" value="${U.esc(entry.expiresAt || '')}"></label>
@@ -607,6 +608,7 @@ async function openFridgeModal(entry, fromBtn) {
     const b = e.target.closest('[data-f]'); if (!b) return;
     entry.format = b.dataset.f;
     $('frLenFld').hidden = entry.format !== 'bulk';
+    $('frSpFld').hidden = entry.format !== '135';
     ov.querySelectorAll('#frFmt .seg').forEach(x => x.classList.toggle('on', x === b));
     filter();
     const chosen = ov.querySelector('.fropt.on');
@@ -622,6 +624,10 @@ async function openFridgeModal(entry, fromBtn) {
     entry.price = isNaN(pr) ? null : Math.round(pr * 100) / 100;
     if (entry.format === 'bulk') { const L = parseFloat($('frLen').value.replace(',', '.')); if (!(L > 0)) { U.toast('Länge in Metern eintragen'); return; } entry.lengthM = L; entry.usedM = entry.usedM || 0; }
     else { delete entry.lengthM; }
+    // v284: selbst gespulte Patronen ohne eigene Meterware (z. B. geschenkt). Bildzahl wie bei Patronen aus dem Bulk Loader.
+    const sp = parseInt($('frSp').value, 10);
+    if (entry.format === '135' && sp > 0 && sp < 100) { entry.spooled = true; entry.exposures = sp; }
+    else if (entry.spooled) { delete entry.spooled; delete entry.exposures; }
     if (isNew) entry.bought = entry.count;
     else if (entry.count > startCount) entry.bought = (entry.bought ?? startCount) + (entry.count - startCount);
     entry.boughtAt = $('frBought').value;
