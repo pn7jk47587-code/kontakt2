@@ -1162,3 +1162,6 @@ Die Liste steht wieder senkrecht unter der Karte und lässt sich scrollen (bis 8
 
 ## v302: Tag und Uhrzeit im Bildeintrag getrennt
 Im Bildeintrag (Frames, Blende, Zeit, Ort) war die Aufnahmezeit ein gemeinsames Datum-Uhrzeit-Feld, das ohne Datum versteckt war und nur über den Uhr-Knopf („jetzt“) erreichbar. Auf dem iPhone setzte das Ändern der Uhrzeit den Tag auf heute zurück. Jetzt stehen Tag und Uhrzeit als zwei Felder nebeneinander (wie in der Fotoansicht). Der Kalender schlägt den Tag des nächstgelegenen Bildes mit Datum oder den Einlegetag vor. Der Uhr-Knopf „jetzt“ erscheint nur noch bei Rollen in der Kamera und nur, solange das Bild keine Zeit hat. Die App überschreibt die Felder nicht, solange sie geöffnet sind.
+
+## v303: Fotos ohne Datum ans Ende
+Beim Öffnen eines Albums und von „Alle Fotos“ stehen Fotos mit Datum chronologisch vorne, Fotos ohne Datum dahinter in ihrer bisherigen Reihenfolge. So sieht man, wo noch ein Datum fehlt. Rollen in der Kamera bleiben unberührt, weil dort die Bildnummer dem Bild auf dem Film entspricht. Eine Rolle ganz ohne Datum bleibt, wie sie ist.

@@ -1943,7 +1943,7 @@ async function openPlaceChooser(onPick, opts = {}) {
 }
 let ALBUM_PICK = false, ALBUM_PICKED = new Set();
 async function viewAlbum(id) {
-  await flushChrono();
+  CHRONO_PENDING.delete(id); { const r0 = await DB.get('rolls', id); if (r0 && (r0.status || 'entwurf') !== 'entwurf') await autoChrono(id); }
   const d = await albumData(id);
   if (!d) { location.replace('#/'); return; }
   // Kopfzeile nur mit Titel. Film, Kamera und Entwicklung erreicht man über die gut sichtbare Zeile unter dem Namen (vorher „Rolle“ klein oben rechts).
@@ -2636,20 +2636,27 @@ const PHOTOSORT_OFF = [];
 /* v296: Fotos mit Datum ordnen sich chronologisch. Nur die Plätze mit Datum werden untereinander getauscht,
    Fotos ohne Datum bleiben an ihrem Platz. Getauscht wird der Inhalt wie beim Verschieben von Hand (setupPhotoSort). */
 const CHRONO_PENDING = new Set();
-async function autoChrono(rollId) {
+async function autoChrono(rollId, list) {
+  // v303: Fotos mit Datum chronologisch vorne, Fotos ohne Datum dahinter in ihrer bisherigen Reihenfolge
   const FIXED = ['id', 'rollId', 'index', 'bonus'];
-  const fr = (await DB.all('frames')).filter(f => f.rollId === rollId).sort((a, b) => (a.index || 0) - (b.index || 0));
-  const slots = fr.filter(f => f.date);
-  const sorted = [...slots].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  if (sorted.every((f, i) => f === slots[i])) return false;
-  const content = sorted.map(f => Object.fromEntries(Object.entries(f).filter(([k]) => !FIXED.includes(k))));
-  for (let i = 0; i < slots.length; i++) {
-    const keep = Object.fromEntries(FIXED.filter(k => k in slots[i]).map(k => [k, slots[i][k]]));
+  const fr = (list || (await DB.all('frames')).filter(f => f.rollId === rollId)).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+  const dated = fr.filter(f => f.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const order = [...dated, ...fr.filter(f => !f.date)];
+  if (order.every((f, i) => f === fr[i])) return false;
+  const content = order.map(f => Object.fromEntries(Object.entries(f).filter(([k]) => !FIXED.includes(k))));
+  for (let i = 0; i < fr.length; i++) {
+    const keep = Object.fromEntries(FIXED.filter(k => k in fr[i]).map(k => [k, fr[i][k]]));
     await DB.put('frames', { ...keep, ...content[i] });
   }
   return true;
 }
-async function flushChrono() { for (const id of [...CHRONO_PENDING]) { CHRONO_PENDING.delete(id); await autoChrono(id); } }
+async function autoChronoAll() {
+  // Rollen in der Kamera bleiben unberührt: dort entspricht die Bildnummer dem Bild auf dem Film
+  const live = new Set((await DB.all('rolls')).filter(r => (r.status || 'entwurf') === 'entwurf').map(r => r.id));
+  const by = new Map(); (await DB.all('frames')).forEach(f => { if (!by.has(f.rollId)) by.set(f.rollId, []); by.get(f.rollId).push(f); });
+  for (const [id, list] of by) if (!live.has(id) && list.some(f => f.date)) await autoChrono(id, list);
+}
+async function flushChrono() { for (const id of [...CHRONO_PENDING]) { CHRONO_PENDING.delete(id); const r0 = await DB.get('rolls', id); if (r0 && (r0.status || 'entwurf') === 'entwurf') continue; await autoChrono(id); } }
 window.addEventListener('hashchange', () => { while (PHOTOSORT_OFF.length) PHOTOSORT_OFF.pop()(); });
 
 // Alle Fotos: Rollen sortieren und Fotos nach einem Teil aus dem Kameraschrank filtern (auch fürs Blättern in der Einzelansicht)
@@ -2683,7 +2690,7 @@ function arrangeAllPhotos(d) {
 }
 
 async function viewAllPhotos() {
-  await flushChrono();
+  CHRONO_PENDING.clear(); await autoChronoAll();
   // Archivieren oben rechts in der Kopfzeile, nur in dieser Ansicht
   setHeader('Alle Fotos');
   const d = await albumData('alle');
