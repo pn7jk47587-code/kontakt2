@@ -1126,3 +1126,6 @@ Ein Stapel auf der Karte öffnet `#/karte/ort`: alle Fotos des Stapels als Raste
 
 ## v291: Filmtagebuch mit Hauttönen und Wischen
 „Hauttöne“ steht als eigene Fotokarte oben, direkt unter dem Filmnamen. Die Lichtsituation „Innen“ entfällt, vorhandene Innen-Fotos wandern beim Öffnen nach „Kunstlicht“. Wischen nach rechts öffnet den nächsten Tagebucheintrag, nach links den vorigen, in der Reihenfolge der Übersicht. Beim ersten Eintrag geht nur rechts, beim letzten nur links. Unten steht „2 von 5“. Wischen in Notizfeld, Bewertung und Fotoreihen bleibt ohne Wirkung.
+
+## v292: Karte mit Wärmebild, Zeitleiste, Weg einer Rolle und Steckbrief
+Rechts oben drei Knöpfe: Wärmebild (bleibt gespeichert, Vorschaubilder erscheinen erst ab Straßenzoom), Weg einer Rolle (Liste der Rollen mit mindestens zwei Orten, Linie in Aufnahmereihenfolge, Nummern an den Fotos, Leiste oben mit Name und ×), Alle zeigen. Unten die Zeitleiste über alle Monate mit Fotos: Schieber zeigt alle Fotos bis zum gewählten Monat, Abspielknopf lässt sie Monat für Monat erscheinen. Fotos ohne Datum sind immer sichtbar. Zeitpunkt und gewählte Rolle bleiben beim Weg ins Raster und zurück erhalten. Im Raster eines Stapels steht ein Steckbrief: häufigster Film, Kamera, Schnitt der Bewertungen, Favoriten, Tageszeit (nur Fotos mit echter Uhrzeit) und Zahl der Tage.

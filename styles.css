@@ -3048,3 +3048,27 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* v291: Position im Filmtagebuch */
 .diarypos { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0 4px; }
 .diarypage { touch-action: pan-y; }
+
+/* v292: Karte mit Wärmebild, Zeitleiste, Weg einer Rolle; Steckbrief im Ortsraster */
+.mapctl { position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
+.mapctl button { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--headbg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line); color: var(--text); box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.mapctl button.on { color: #1a1206; background: #ffb36b; border-color: #ffb36b; }
+.maproll { position: absolute; top: 12px; left: 12px; right: 68px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 16px; background: var(--headbg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.maproll > span:first-child { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.maproll .sub2 { white-space: nowrap; }
+.maproll button { margin-left: auto; width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); border: 0; color: var(--text); }
+.maproll button svg { width: 16px; height: 16px; }
+.maptime { position: absolute; left: 12px; right: 12px; bottom: calc(74px + var(--safe-b)); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 22px; background: var(--headbg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.maptime button { width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #ffb36b; color: #1a1206; border: 0; }
+.maptime input { flex: 1; min-width: 0; accent-color: #ffb36b; height: 30px; }
+.maptime span { font-size: 12px; color: var(--muted); white-space: nowrap; min-width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+.mapthumb .mtord { position: absolute; bottom: -4px; left: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff8a4c; color: #fff; font: 700 11px/20px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.maprollpick h3 { margin: 4px 0 10px; }
+.maprollpick .list { max-height: 55vh; overflow-y: auto; border-radius: 14px; }
+.maprollpick .item { width: 100%; text-align: left; font: inherit; }
+.maprollpick .item.on { box-shadow: 0 0 0 2px #ffb36b inset; }
+.mpstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 12px 4px; }
+.mpstats > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mpstats span { font-size: 11px; color: var(--muted); }
+.mpstats b { font-size: 15px; line-height: 1.25; }
+.mpstats small { font-size: 11px; color: var(--muted); }

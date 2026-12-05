@@ -44,82 +44,172 @@ function mapThumbLoad(p, node) {
   setTimeout(pump, 0);
 }
 
+// v292: Wärmebild, Zeitleiste und Wege einer Rolle. Zustand (Zeitpunkt, Rolle) bleibt beim Ausflug in Raster und Foto erhalten.
+const MAP_IC = {
+  heat: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" opacity=".35"/><circle cx="12" cy="12" r="5.2" opacity=".65"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/></svg>',
+  route: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="6" r="2.2"/><path d="M7.5 17c4-1 2.5-5.5 6-6.5 1.6-.5 2.8-1.6 3.4-3"/></svg>',
+  fit: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>'
+};
+const monthLabel = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('de-DE', { month: 'short', year: 'numeric' }).replace('.', ''); };
+
 async function viewMap() {
   setHeader('Karte');
   document.body.classList.add('mapmode');
-  view.innerHTML = `<div class="mapwrap"><div id="photoMap" class="photomap"></div></div>`;
+  view.innerHTML = `<div class="mapwrap"><div id="photoMap" class="photomap"></div>
+    <div class="mapctl"><button type="button" id="mHeat" aria-label="Wärmebild" aria-pressed="false">${MAP_IC.heat}</button><button type="button" id="mRoute" aria-label="Weg einer Rolle">${MAP_IC.route}</button><button type="button" id="mFit" aria-label="Alle Fotos zeigen">${MAP_IC.fit}</button></div>
+    <div class="maproll" id="mRoll" hidden></div>
+    <div class="maptime" id="mTime" hidden><button type="button" id="mPlay" aria-label="Abspielen">${MAP_IC.play}</button><input type="range" id="mT" min="0" max="0" step="1" aria-label="Zeitleiste"><span id="mTl"></span></div>
+  </div>`;
   const mlReady = loadMapLibre().then(() => null, e => e);   // Kartenbibliothek lädt parallel zu den Fotodaten
   const pts = await mapPhotos();
+  const rolls = new Map((await DB.all('rolls')).map(r => [r.id, r]));
+  pts.forEach(p => { p.day = String(p.f.date || rolls.get(p.f.rollId)?.loadedAt || '').slice(0, 10); });
+  const months = [...new Set(pts.map(p => p.day.slice(0, 7)).filter(m => /^\d{4}-\d\d$/.test(m)))].sort();
   const wrap = view.querySelector('.mapwrap');
   if (!pts.length) wrap.insertAdjacentHTML('beforeend', '<p class="mapempty">Noch keine Fotos mit Ort</p>');
   try { const err = await mlReady; if (err) throw err; } catch (e) { wrap.insertAdjacentHTML('beforeend', `<p class="mapempty">${U.esc(e.message)}</p>`); return; }
   const el = view.querySelector('#photoMap'); if (!el) return;
+  // Zustand: Wärmebild bleibt dauerhaft, Zeitpunkt und Rolle nur für den Rückweg aus Raster und Foto
+  let heat = false; try { heat = localStorage.getItem('kb-map-heat') === '1'; } catch (_) {}
+  let st = { upto: null, roll: null }, cam = null;
+  try { if (sessionStorage.getItem('kb-from-map') === '1') { cam = JSON.parse(sessionStorage.getItem('kb-map-cam') || 'null'); st = JSON.parse(sessionStorage.getItem('kb-map-st') || 'null') || st; } } catch (_) {}
+  if (st.roll && !pts.some(p => p.f.rollId === st.roll)) st.roll = null;
+  if (st.upto != null && st.upto >= months.length) st.upto = null;
+  const saveSt = () => { try { sessionStorage.setItem('kb-map-st', JSON.stringify(st)); } catch (_) {} };
+  const visible = () => pts.filter(p => (!st.roll || p.f.rollId === st.roll) && (st.upto == null || !p.day || p.day.slice(0, 7) <= months[st.upto]));
   let map;
   try {
     map = new maplibregl.Map({ container: el, style: MAP_STYLE, center: [10.4, 51.2], zoom: 4.5, pitch: 0, maxPitch: 70, attributionControl: { compact: true } });
     window.__photoMap = map;
   } catch (e) { wrap.insertAdjacentHTML('beforeend', '<p class="mapempty">Karte konnte nicht geladen werden</p>'); return; }
-  // Beim Verlassen der Ansicht die Karte freigeben
-  const stop = () => { if (!document.body.contains(el)) { try { map.remove(); } catch (_) {} window.removeEventListener('hashchange', later); } };
+  let playing = null;
+  const stop = () => { if (!document.body.contains(el)) { clearInterval(playing); try { map.remove(); } catch (_) {} window.removeEventListener('hashchange', later); } };
   const later = () => setTimeout(stop, 0);
   window.addEventListener('hashchange', later);
-  // Auf die Fotos zoomen, leicht gekippt, damit nah herangezoomt die Gebäude in 3D erscheinen
-  // v243: Start dort, wo die meisten Fotos liegen. Gesucht wird das Foto mit den meisten Nachbarn im Umkreis von 8 km,
-  // gezeigt werden dieses Foto und seine Nachbarn. Ausreißer in anderen Städten oder Ländern bleiben außerhalb.
-  // v290: Zurück aus Raster oder Foto: Karte steht wieder dort, wo man sie verlassen hat
-  let cam = null;
-  try { if (sessionStorage.getItem('kb-from-map') === '1') cam = JSON.parse(sessionStorage.getItem('kb-map-cam') || 'null'); } catch (_) {}
   map.on('moveend', () => { try { const c = map.getCenter(); sessionStorage.setItem('kb-map-cam', JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), p: map.getPitch(), b: map.getBearing() })); } catch (_) {} });
+  const fitTo = (list, opts = {}) => {
+    if (!list.length) return;
+    const b = new maplibregl.LngLatBounds(); list.forEach(p => b.extend([+p.f.placeLng, +p.f.placeLat]));
+    map.fitBounds(b, { padding: { top: 70, bottom: 150, left: 60, right: 70 }, maxZoom: 15, duration: opts.instant ? 0 : 700, pitch: opts.pitch ?? map.getPitch() });
+  };
   if (cam) map.jumpTo({ center: cam.c, zoom: cam.z, pitch: cam.p, bearing: cam.b });
   else if (pts.length) {
+    // v243: Start dort, wo die meisten Fotos liegen (Foto mit den meisten Nachbarn im Umkreis von 8 km)
     const ll = pts.map(p => [+p.f.placeLat, +p.f.placeLng]);
     const R = 8, km = (a, b) => { const dy = (a[0] - b[0]) * 111.2, dx = (a[1] - b[1]) * 111.2 * Math.cos((a[0] + b[0]) * Math.PI / 360); return Math.hypot(dx, dy); };
-    // bei sehr vielen Fotos nur eine Stichprobe als Mittelpunkte prüfen
     const step = Math.max(1, Math.floor(ll.length / 400));
     let best = 0, bestN = -1;
     for (let i = 0; i < ll.length; i += step) { let n = 0; for (const q of ll) if (km(ll[i], q) <= R) n++; if (n > bestN) { bestN = n; best = i; } }
-    const near = ll.filter(q => km(ll[best], q) <= R);
-    const b = new maplibregl.LngLatBounds();
-    near.forEach(q => b.extend([q[1], q[0]]));
-    map.fitBounds(b, { padding: 70, maxZoom: 15, pitch: 50, duration: 0 });
+    fitTo(pts.filter((p, i) => km(ll[best], ll[i]) <= R), { instant: true, pitch: 40 });
   }
-  // Fotos, die auf dem Bildschirm übereinanderliegen, als Stapel mit Zahl zeigen
+  // Ebenen für Wärmebild und Weg, sobald der Kartenstil geladen ist
+  const routePts = () => st.roll ? visible().filter(p => p.f.rollId === st.roll).sort((a, b) => (a.day || '').localeCompare(b.day || '') || String(a.f.date || '').localeCompare(String(b.f.date || '')) || (a.f.index || 0) - (b.f.index || 0)) : [];
+  const syncLayers = () => {
+    if (!map.isStyleLoaded() && !map.getSource('llpts')) return;
+    const pf = { type: 'FeatureCollection', features: visible().map(p => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [+p.f.placeLng, +p.f.placeLat] } })) };
+    const rp = routePts(), rf = { type: 'FeatureCollection', features: rp.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rp.map(p => [+p.f.placeLng, +p.f.placeLat]) } }] : [] };
+    if (!map.getSource('llpts')) {
+      map.addSource('llpts', { type: 'geojson', data: pf });
+      map.addSource('llroute', { type: 'geojson', data: rf });
+      map.addLayer({ id: 'llheat', type: 'heatmap', source: 'llpts', layout: { visibility: heat ? 'visible' : 'none' }, paint: {
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 14, 9, 26, 14, 42],
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 14, 1.6],
+        'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.88, 15.5, 0.15],
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(60,80,200,0)', 0.15, 'rgba(110,130,255,.55)', 0.4, '#b06cff', 0.65, '#ff6b4a', 0.85, '#ffb347', 1, '#fff3c4'] } });
+      map.addLayer({ id: 'llroutecase', type: 'line', source: 'llroute', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } });
+      map.addLayer({ id: 'llroute', type: 'line', source: 'llroute', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff8a4c', 'line-width': 3.5, 'line-dasharray': [1.6, 1.4] } });
+    } else {
+      map.getSource('llpts').setData(pf); map.getSource('llroute').setData(rf);
+      map.setLayoutProperty('llheat', 'visibility', heat ? 'visible' : 'none');
+    }
+  };
+  // Fotos, die auf dem Bildschirm übereinanderliegen, als Stapel mit Zahl. Im Wärmebild erst ab Straßenzoom.
   let markers = [];
   const draw = () => {
     markers.forEach(m => m.remove()); markers = [];
+    syncLayers();
+    if (heat && map.getZoom() < 14 && map.getLayer('llheat')) return;
     const groups = [];
-    pts.forEach(p => {
+    const rp = routePts(), order = new Map(rp.map((p, i) => [p, i + 1]));
+    visible().forEach(p => {
       const px = map.project([+p.f.placeLng, +p.f.placeLat]);
       const g = groups.find(g => Math.abs(g.px.x - px.x) < 44 && Math.abs(g.px.y - px.y) < 44);
       if (g) g.items.push(p); else groups.push({ px, ll: [+p.f.placeLng, +p.f.placeLat], items: [p] });
     });
     groups.forEach(g => {
-      // v289: Stapel zeigen ein Foto mit Bild, falls eines dabei ist. Vorher war oft ein Frame ohne Bild (Ort von der Rolle) vorne und der Stapel blieb grau.
+      // v289: Stapel zeigen ein Foto mit Bild, falls eines dabei ist
       const first = g.items.find(p => p.iid) || g.items[0];
       const node = document.createElement('button');
       node.type = 'button'; node.className = 'mapthumb';
-      node.setAttribute('aria-label', (first.f.place || 'Foto') + (g.items.length > 1 ? `, ${g.items.length} Fotos` : ''));
-      node.innerHTML = `<span class="mtimg${first.url ? '' : ' mtph'}"${first.url ? ` style="background-image:url('${first.url}')"` : ''}>${first.url ? '' : `<b>${U.esc(frameLabel(first.f))}</b>`}</span>${g.items.length > 1 ? `<span class="mtn">${g.items.length}</span>` : ''}`;
-      // Vorschau nachladen, höchstens vier gleichzeitig; nach dem Laden bleibt sie am Foto
+      const label = (first.f.place || 'Foto') + (g.items.length > 1 ? `, ${g.items.length} Fotos` : '');
+      const n = st.roll ? Math.min(...g.items.map(p => order.get(p) || 1e9)) : 0;
+      node.innerHTML = `<span class="mtimg${first.url ? '' : ' mtph'}"${first.url ? ` style="background-image:url('${first.url}')"` : ''}>${first.url ? '' : `<b>${U.esc(frameLabel(first.f))}</b>`}</span>${g.items.length > 1 ? `<span class="mtn">${g.items.length}</span>` : ''}${n && n < 1e9 ? `<span class="mtord">${n}</span>` : ''}`;
       if (!first.url && first.iid) mapThumbLoad(first, node);
       node.addEventListener('click', e => {
         e.stopPropagation();
         // v290: Ein Foto öffnet sich direkt, ein Stapel zeigt erst alle Fotos an diesem Ort als Raster
         try { sessionStorage.setItem('kb-from-map', '1'); sessionStorage.setItem('kb-map-set', JSON.stringify(g.items.map(p => p.f.id))); } catch (_) {}
+        saveSt();
         if (g.items.length === 1) location.hash = (first.f.imgId ? '#/foto/alle/' : '#/bild/') + first.f.id;
         else location.hash = '#/karte/ort';
       });
-      const label = node.getAttribute('aria-label');
       markers.push(new maplibregl.Marker({ element: node, anchor: 'bottom', offset: [0, -6] }).setLngLat(g.ll).addTo(map));
       node.setAttribute('aria-label', label);   // MapLibre setzt sonst „Map marker“
     });
   };
-  // Vorschaubilder sofort zeigen, auch wenn der Kartenstil noch lädt oder ohne Netz gar nicht kommt
+  // Bedienelemente
+  const $ = id => wrap.querySelector('#' + id);
+  const paintCtl = () => {
+    $('mHeat').classList.toggle('on', heat); $('mHeat').setAttribute('aria-pressed', String(heat));
+    $('mRoute').classList.toggle('on', !!st.roll);
+    const r = st.roll && rolls.get(st.roll);
+    $('mRoll').hidden = !r;
+    if (r) $('mRoll').innerHTML = `<span>${U.esc(r.title || 'Rolle')}</span><span class="sub2">${routePts().length} Fotos</span><button type="button" id="mRollX" aria-label="Weg ausblenden">${ART.x}</button>`;
+    $('mRollX')?.addEventListener('click', () => { st.roll = null; saveSt(); paintCtl(); draw(); });
+    const tm = $('mTime');
+    tm.hidden = months.length < 2;
+    if (!tm.hidden) {
+      const t = $('mT'); t.max = String(months.length - 1); t.value = String(st.upto ?? months.length - 1);
+      const k = st.upto ?? months.length - 1;
+      $('mTl').textContent = `${st.upto == null ? 'Alle' : 'Bis ' + monthLabel(months[k])} · ${visible().length}`;
+    }
+  };
+  $('mHeat').addEventListener('click', () => { heat = !heat; try { localStorage.setItem('kb-map-heat', heat ? '1' : '0'); } catch (_) {} U.haptic && U.haptic(8); paintCtl(); draw(); });
+  $('mFit').addEventListener('click', () => fitTo(visible()));
+  $('mT').addEventListener('input', e => { const v = +e.target.value; st.upto = v >= months.length - 1 ? null : v; saveSt(); paintCtl(); draw(); });
+  $('mPlay').addEventListener('click', () => {
+    if (playing) { clearInterval(playing); playing = null; $('mPlay').innerHTML = MAP_IC.play; return; }
+    st.upto = 0; paintCtl(); draw(); $('mPlay').innerHTML = MAP_IC.pause;
+    playing = setInterval(() => {
+      if (st.upto == null || st.upto >= months.length - 2) { st.upto = null; clearInterval(playing); playing = null; $('mPlay').innerHTML = MAP_IC.play; }
+      else st.upto++;
+      saveSt(); paintCtl(); draw();
+    }, Math.max(260, Math.min(700, 9000 / months.length)));
+  });
+  $('mRoute').addEventListener('click', () => {
+    const counts = new Map(); pts.forEach(p => counts.set(p.f.rollId, (counts.get(p.f.rollId) || 0) + 1));
+    const list = [...counts.entries()].filter(([id, n]) => n > 1 && rolls.get(id)).map(([id, n]) => ({ r: rolls.get(id), n })).sort((a, b) => String(b.r.loadedAt || '').localeCompare(String(a.r.loadedAt || '')));
+    const ov = document.createElement('div'); ov.className = 'modalbg';
+    ov.innerHTML = `<div class="modal maprollpick" role="dialog" aria-modal="true" aria-label="Weg einer Rolle"><h3>Weg einer Rolle</h3>
+      ${list.length ? `<div class="list">${list.map(({ r, n }) => `<button type="button" class="item${st.roll === r.id ? ' on' : ''}" data-r="${r.id}"><span><b>${U.esc(r.title || 'Rolle')}</b><br><span class="sub2">${[r.loadedAt ? U.fmtDate(r.loadedAt) : '', n + ' Fotos mit Ort'].filter(Boolean).join(' · ')}</span></span><span class="chev">›</span></button>`).join('')}</div>` : '<p class="hint">Noch keine Rolle mit mehreren Orten.</p>'}
+      <div class="modalfoot"><button class="closex" aria-label="Schließen">${ART.x}</button></div></div>`;
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.addEventListener('click', e => {
+      if (e.target === ov || e.target.closest('.closex')) return close();
+      const b = e.target.closest('[data-r]'); if (!b) return;
+      st.roll = b.dataset.r; st.upto = null; saveSt(); close(); paintCtl(); draw(); fitTo(routePts());
+    });
+  });
+  paintCtl();
   draw();
   map.on('load', draw);
   map.on('moveend', draw);
   map.on('error', ev => console.warn('Karte:', ev && ev.error && ev.error.message));
 }
+
 
 /* Ort auf einer Karte wählen: verschieben und zoomen, die Nadel in der Mitte markiert den Ort.
    Suche über OpenStreetMap Nominatim (nur auf Tastendruck, keine Vorschläge beim Tippen, wie es die Nutzungsregeln verlangen). */
@@ -209,6 +299,24 @@ async function viewMapPlace() {
   const rollIds = [...new Set(all.map(f => f.rollId))].sort((a, b) => String(rolls.get(b)?.loadedAt || '').localeCompare(String(rolls.get(a)?.loadedAt || '')));
   setHeader(title);
   let html = `<p class="mpsub">${all.length} ${all.length === 1 ? 'Foto' : 'Fotos'}${rollIds.length > 1 ? ` · ${rollIds.length} Rollen` : ''}${span ? ' · ' + U.esc(span) : ''}</p>`;
+  // v292: Steckbrief des Ortes
+  const top1 = arr => { const m = new Map(); arr.filter(Boolean).forEach(x => m.set(x, (m.get(x) || 0) + 1)); const t = [...m.entries()].sort((a, b) => b[1] - a[1])[0]; return t ? [t[0], t[1], m.size] : null; };
+  const film = top1(all.map(f => U.stockLabel(d.stocks.get(rolls.get(f.rollId)?.stockId))));
+  const camT = top1(all.map(f => { const r = rolls.get(f.rollId); return camLabel(d.cams.get(r?.cameraId)) || r?.camera; }));
+  const rated = all.filter(f => f.rate != null), favs = all.filter(f => f.rate === 5).length;
+  const hrs = all.map(f => String(f.date || '').slice(11, 16)).filter(t => t && t !== '12:00').map(t => +t.slice(0, 2));
+  const part = h => h < 5 ? 'Nachts' : h < 10 ? 'Morgens' : h < 14 ? 'Mittags' : h < 18 ? 'Nachmittags' : h < 22 ? 'Abends' : 'Nachts';
+  const tod = top1(hrs.map(part));
+  const visits = new Set(all.map(day).filter(Boolean)).size;
+  const tiles = [
+    film && ['Film', film[0], film[2] > 1 ? `${film[1]} von ${all.length}` : ''],
+    camT && ['Kamera', camT[0], camT[2] > 1 ? `${camT[1]} von ${all.length}` : ''],
+    rated.length && ['Bewertung', fmtRate(Math.round(rated.reduce((a, f) => a + f.rate, 0) / rated.length * 10) / 10).replace('.', ','), `Schnitt aus ${rated.length}`],
+    favs && ['Favoriten', String(favs), `${Math.round(favs / all.length * 100)} %`],
+    tod && ['Tageszeit', tod[0], `${tod[1]} von ${hrs.length} Fotos`],
+    visits > 1 && ['Tage hier', String(visits), '']
+  ].filter(Boolean);
+  if (tiles.length) html += `<div class="mpstats">${tiles.map(([k, v, s]) => `<div><span>${k}</span><b>${U.esc(v)}</b>${s ? `<small>${U.esc(s)}</small>` : ''}</div>`).join('')}</div>`;
   for (const rid of rollIds) {
     const r = rolls.get(rid), fs = all.filter(f => f.rollId === rid).sort((a, b) => (a.index || 0) - (b.index || 0));
     html += `<div class="rollsep">${[r?.title, U.stockLabel(d.stocks.get(r?.stockId)), camLabel(d.cams.get(r?.cameraId))].filter(Boolean).map(U.esc).join(' · ')}</div><div class="photogrid">`;
