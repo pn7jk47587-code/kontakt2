@@ -2373,17 +2373,24 @@ async function viewPhoto(albumId, frameId) {
   // Datum und Uhrzeit nachtragen
   // v281: Tag und Uhrzeit getrennt. Die Uhrzeit lässt sich verstellen, ohne den Tag neu zu suchen. 12:00 heißt „ohne Uhrzeit“.
   const phDayOf = () => String(f.date || '').slice(0, 10);
+  // v299: ohne Tag öffnet der Kalender beim Tag des nächstgelegenen Fotos der Rolle mit Datum, sonst beim Einlegetag
+  const phGuess = () => {
+    const near = d.frames.filter(x => x.rollId === f.rollId && x.date && x.id !== f.id).sort((a, b) => Math.abs((a.index || 0) - (f.index || 0)) - Math.abs((b.index || 0) - (f.index || 0)))[0];
+    return String(near?.date || (d.rolls?.get?.(f.rollId) || d.roll)?.loadedAt || '').slice(0, 10);
+  };
   const phTimeOf = () => { const t = String(f.date || '').slice(11, 16); return t && t !== '12:00' ? t : ''; };
   const showPhTime = () => {
     const d = phDayOf(), t = phTimeOf();
     view.querySelector('#phDayTxt').textContent = d ? U.fmtDate(d) : '--.--.----';
     view.querySelector('#phClockTxt').textContent = t || '--:--';
     view.querySelector('#phDayTxt').classList.toggle('dim', !d); view.querySelector('#phClockTxt').classList.toggle('dim', !t);
-    view.querySelector('#phDay').value = d; view.querySelector('#phClock').value = t || '12:00';
+    view.querySelector('#phDay').value = d || phGuess(); view.querySelector('#phClock').value = t || '12:00';
   };
   const savePhTime = async (day, tm) => { CHRONO_PENDING.add(f.rollId); f.date = day ? `${day}T${tm || '12:00'}:00` : null; f.dateSet = !!day; delete f.wx; showPhTime(); await DB.put('frames', f); drawMeta(); U.haptic && U.haptic(10); };
   showPhTime();
   view.querySelector('#phDay').addEventListener('change', e => savePhTime(e.target.value, phTimeOf()));
+  // Vorgeschlagenen Tag unverändert bestätigt: iOS meldet kein change, daher beim Schließen übernehmen
+  view.querySelector('#phDay').addEventListener('blur', e => { if (!phDayOf() && e.target.value) savePhTime(e.target.value, phTimeOf()); });
   view.querySelector('#phClock').addEventListener('change', e => savePhTime(phDayOf() || String((d.rolls?.get?.(f.rollId) || d.roll)?.loadedAt || '').slice(0, 10) || nowLocal().slice(0, 10), e.target.value));
   // v297: Uhr-Knopf „jetzt“ entfernt. Er lag direkt neben der Uhrzeit, wurde dafür gehalten und setzte den Tag auf heute.
   // Alle Angaben (Objektiv, Blende, Zeit, Blitz, Filter, Doppelbelichtung …) in der Bildansicht bearbeiten, danach zurück hierher

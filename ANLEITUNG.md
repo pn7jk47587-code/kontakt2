@@ -1150,3 +1150,6 @@ In der Fotoansicht lag neben dem Uhrzeitfeld ein Uhr-Knopf, der Tag und Uhrzeit 
 
 ## v298: Auswahlleiste immer verlassbar
 Die Leiste für Ort und Tag mehrerer Fotos hat links ein × zum Abbrechen. Ein vorgeschlagener Tag gilt auch dann als gewählt, wenn er unverändert bestätigt wird (iOS meldet dann keine Änderung, der Haken blieb vorher grau). Haben alle gewählten Fotos schon einen Tag, schließt der Haken die Leiste mit „unverändert“. Der Hinweissatz über dem Raster entfällt (Gestaltungsregel).
+
+## v299: Kalender öffnet beim passenden Monat
+Hat ein Foto noch keinen Tag, steht im Kalender der Fotoansicht schon ein Vorschlag: der Tag des nächstgelegenen Fotos derselben Rolle mit Datum, sonst der Einlegetag der Rolle. Angezeigt bleibt „--.--.----“, bis ein Tag gewählt ist. Wird der Vorschlag unverändert bestätigt, übernimmt die App ihn beim Schließen des Kalenders.
