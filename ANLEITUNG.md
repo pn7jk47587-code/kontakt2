@@ -1147,3 +1147,6 @@ Wird bei Fotos einer Rolle ein Tag eingetragen (einzeln in der Fotoansicht oder 
 
 ## v297: Kein „Jetzt“-Knopf mehr neben der Uhrzeit
 In der Fotoansicht lag neben dem Uhrzeitfeld ein Uhr-Knopf, der Tag und Uhrzeit auf jetzt setzte. Er wurde für das Uhrzeitfeld gehalten und überschrieb einen gerade gewählten Tag mit heute. Der Knopf ist entfernt, Tag und Uhrzeit stellt man nur noch über die beiden Felder ein. Das Feld „Infos“ heißt nur noch so (Gestaltungsregel).
+
+## v298: Auswahlleiste immer verlassbar
+Die Leiste für Ort und Tag mehrerer Fotos hat links ein × zum Abbrechen. Ein vorgeschlagener Tag gilt auch dann als gewählt, wenn er unverändert bestätigt wird (iOS meldet dann keine Änderung, der Haken blieb vorher grau). Haben alle gewählten Fotos schon einen Tag, schließt der Haken die Leiste mit „unverändert“. Der Hinweissatz über dem Raster entfällt (Gestaltungsregel).

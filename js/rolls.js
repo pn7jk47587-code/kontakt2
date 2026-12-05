@@ -1955,7 +1955,7 @@ async function viewAlbum(id) {
       ${d.roll ? `<label class="rollname albname"><span>Name der Rolle</span><input id="rollName" maxlength="80" value="${U.esc(d.roll.title || '')}" enterkeyhint="done"></label>` : '<span class="albname"></span>'}
     </div>
     <div class="albtools">${albumToolsHtml(d, sheetBtn, addPhotosBtn, phoneBtn)}</div>
-    ${ALBUM_PICK ? '<p class="hint pad sorthint">Tippe die Fotos an, die denselben Ort oder Tag bekommen sollen.</p>' : ''}
+    ${''}
     ${ALBUM_SORT ? '<p class="hint pad sorthint">Halte ein Foto kurz gedrückt und ziehe es an die richtige Stelle. Blende, Zeit, Notiz und alle anderen Einträge wandern mit.</p>' : ''}
     <div class="photogrid${ALBUM_SORT ? ' sorting' : ''}${ALBUM_PICK ? ' picking' : ''}" data-roll="${id}">${d.frames.map((f, i) => `<a href="#/foto/${id}/${f.id}" data-fid="${f.id}" aria-label="Bild ${frameLabel(f)}"><img ${f.imgId ? `data-iid="${f.imgId}"` : ''} alt="" draggable="false">${ALBUM_SORT ? `<span class="sortnum">${frameLabel(f)}</span>` : ALBUM_PICK ? '<span class="pickmark" aria-hidden="true"></span>' : (f.leak ? '<span class="leakdot" title="Lightleak"></span>' : '')}</a>`).join('')}</div>
     <div class="modewrap"><a class="modebtn" href="#/album/${id}/buch"><span class="mbicon">${ART.album}</span><span>Fotoalbum ansehen</span></a></div>
@@ -1984,8 +1984,11 @@ async function viewAlbum(id) {
       const nP = pend.place ? sel.filter(f => !hasPlace(f)).length : 0, nD = pend.day ? sel.filter(f => !f.date).length : 0;
       const info = [pend.day ? `Tag für ${nD} von ${sel.length}` : '', pend.place ? `Ort für ${nP} von ${sel.length}` : ''].filter(Boolean).join(' · ');
       const dd = pend.day ? pend.day.slice(8, 10) + '.' + pend.day.slice(5, 7) + '.' : 'Tag';
-      bar.innerHTML = `${info ? `<p class="pbinfo">${U.esc(info)}</p>` : ''}<span>${ALBUM_PICKED.size}</span><button type="button" class="btn small" id="pbAll">${ALBUM_PICKED.size === d.frames.length ? 'Keins' : 'Alle'}</button><button type="button" class="btn small pbpend${pend.place ? ' set' : ''}" id="pbGo"${on ? '' : ' disabled'}>${pend.place ? U.esc(pend.place.name || 'Karte') : 'Ort'}</button><label class="btn small pbday pbpend${pend.day ? ' set' : ''}${on ? '' : ' off'}">${dd}<input type="date" id="pbDay" value="${pend.day || pickDay()}"${on ? '' : ' disabled'} aria-label="Tag für die ausgewählten Fotos"></label><button type="button" class="okbtn pbok" id="pbOk" aria-label="Speichern"${on && (pend.place || pend.day) ? '' : ' disabled'}>${ART.check}</button>`;
-      bar.querySelector('#pbDay').onchange = e => { pend.day = e.target.value || ''; drawBar(); };
+      bar.innerHTML = `${info ? `<p class="pbinfo">${U.esc(info)}</p>` : ''}<button type="button" class="closex pbx" id="pbX" aria-label="Abbrechen">${ART.x}</button><span>${ALBUM_PICKED.size}</span><button type="button" class="btn small" id="pbAll">${ALBUM_PICKED.size === d.frames.length ? 'Keins' : 'Alle'}</button><button type="button" class="btn small pbpend${pend.place ? ' set' : ''}" id="pbGo"${on ? '' : ' disabled'}>${pend.place ? U.esc(pend.place.name || 'Karte') : 'Ort'}</button><label class="btn small pbday pbpend${pend.day ? ' set' : ''}${on ? '' : ' off'}">${dd}<input type="date" id="pbDay" value="${pend.day || pickDay()}"${on ? '' : ' disabled'} aria-label="Tag für die ausgewählten Fotos"></label><button type="button" class="okbtn pbok" id="pbOk" aria-label="Speichern"${on && (pend.place || pend.day) ? '' : ' disabled'}>${ART.check}</button>`;
+      // v298: auch übernehmen, wenn der vorgeschlagene Tag unverändert bestätigt wird (dann feuert iOS kein change)
+      const takeDay = e => { const v = e.target.value || ''; if (v !== pend.day) { pend.day = v; drawBar(); } };
+      bar.querySelector('#pbDay').onchange = takeDay; bar.querySelector('#pbDay').onblur = takeDay;
+      bar.querySelector('#pbX').onclick = async () => { ALBUM_PICK = false; ALBUM_PICKED = new Set(); bar.remove(); const y = window.scrollY; await viewAlbum(id); window.scrollTo(0, y); };
       bar.querySelector('#pbAll').onclick = () => { if (ALBUM_PICKED.size === d.frames.length) ALBUM_PICKED.clear(); else d.frames.forEach(f => ALBUM_PICKED.add(f.id)); grid.querySelectorAll('[data-fid]').forEach(a => a.classList.toggle('picked', ALBUM_PICKED.has(a.dataset.fid))); drawBar(); };
       bar.querySelector('#pbGo').onclick = () => openPlaceChooser(p => { pend.place = p; drawBar(); });
       bar.querySelector('#pbOk').onclick = async () => {
