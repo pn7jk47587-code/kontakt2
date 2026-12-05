@@ -1135,3 +1135,6 @@ Oben Gesamteindruck und Notizen. Darunter „Reguläre Entwicklung“: jede Lich
 
 ## Gestaltungsregel für die ganze App
 Was ein Knopf tut, muss das Symbol zeigen. Keine ausgeschriebenen Handlungen auf Knöpfen („Film zum Tagebuch hinzufügen“ wird „+“), keine Erklärsätze, keine Hinweistexte über Listen. Minimalistisch, wenig zu lesen, intuitiv. Beschriftungen nur, wo ein Name nötig ist (z. B. Kategorie „Nacht“). Für Screenreader gehört der Text ins aria-label.
+
+## v294: Seidenraupe zählt nur echte Patronen
+Das Abzeichen zählt selbst gespulte Patronen aus dem Bulk Loader, die noch im Kühlschrank liegen, plus Rollen, die aus solchen Patronen eingelegt wurden (`roll.fromBulk`, für Rollen vor v284 `selfSpooled`). Gelöschte Patronen (Probe, verklickt) und geschenkte gespulte Patronen zählen nicht. Das Abzeichen folgt dem Vorrat wie die Besitz-Abzeichen: Sinkt die Zahl, fällt die Stufe weg. Der alte Zähler `bulkstats` wird dafür nicht mehr verwendet.

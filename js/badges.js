@@ -86,7 +86,10 @@ const BADGES = (() => {
     // Kühlschrank
     const inFridge = fridge.filter(e => (e.count || 0) > 0);
     v.elster = inFridge.reduce((n, e) => n + (e.format === 'bulk' ? 0 : e.count || 0), 0);
-    v.raupe = (await DB.get('meta', 'bulkstats'))?.spooled || 0;
+    // v294: nur Patronen, die wirklich da sind: selbst gespult im Kühlschrank plus daraus eingelegte Rollen. Gelöschte (Probe, verklickt) zählen nicht.
+    // Geschenkte gespulte Patronen (ohne fromBulk) zählen nicht. Rollen vor v284 mit selfSpooled stammen alle aus dem Bulk Loader.
+    v.raupe = fridge.filter(e => e.spooled && e.fromBulk).reduce((n, e) => n + (e.count || 0), 0)
+      + allRolls.filter(r => r.fromBulk || (r.selfSpooled && String(r.createdAt || '') < '2026-12-01')).length;
     v.prepper = Math.max(0, ...inFridge.filter(e => e.boughtAt && !rolls.some(r => r.stockId === e.stockId && String(r.loadedAt || '') >= e.boughtAt)).map(e => Math.floor((Date.now() - day(e.boughtAt)) / (365.25 * 864e5))));
     v.archaeo = rolls.filter(r => r.fridge?.expiresAt && r.loadedAt && day(r.loadedAt) > monthEnd(r.fridge.expiresAt)).length;
     // Ausrüstung
@@ -149,7 +152,7 @@ const BADGES = (() => {
       // Einmalig (v192): Stufen, die in v191 aus archivierten Fotos verdient wurden, auf den heutigen Stand zurücksetzen
       if ((st.v || 1) < 3) { for (const d of DEF) { const e = st.earned[d.id]; if (!e) continue; const lv = level(d, v[d.id] || 0); if (lv < e.lv) { if (lv) e.lv = lv; else delete st.earned[d.id]; } } if (st.pin && !st.earned[st.pin]) st.pin = null; st.v = 3; await DB.put('meta', st); }
       // Besitz-Abzeichen folgen dem Kameraschrank: wird eine Kamera als ausgeliehen markiert oder verkauft, fällt die Stufe wieder weg
-      const LIVE = ['milliardaer', 'krake', 'gas', 'schnorrer'];
+      const LIVE = ['milliardaer', 'krake', 'gas', 'schnorrer', 'raupe'];   // v294: Seidenraupe folgt dem Vorrat
       let changed = false;
       for (const d of DEF) {
         const lv = level(d, v[d.id] || 0), had = st.earned[d.id]?.lv || 0;

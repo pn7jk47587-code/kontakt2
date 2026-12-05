@@ -580,6 +580,7 @@ async function createRoll(wiz, loadedAt) {
     if (fe) {
       roll.fridge = { boughtAt: fe.boughtAt || null, expiresAt: fe.expiresAt || null };
       if (fe.spooled) roll.selfSpooled = true;
+      if (fe.fromBulk) roll.fromBulk = true;   // v294: für Seidenraupe
       fe.count = Math.max(0, (fe.count || 1) - 1);
       await DB.put('fridge', fe);
     }
