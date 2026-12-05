@@ -1111,3 +1111,6 @@ Das Feld für die Bildzahl erscheint erst nach Tippen auf den neuen fünften Kno
 
 ## v286: Gespulte Patrone legt die Bildzahl fest
 Wählt man beim Film einlegen eine selbst gespulte Patrone aus dem Kühlschrank, zeigt „Anzahl Frames“ nur zwei Knöpfe: die gespulte Bildzahl und dieselbe mit einem Bild extra (z. B. „27“ und „27+1“). Kein freies Zahlenfeld. Die gespulte Zahl ist vorausgewählt.
+
+## v287: Produktfotos Kodacolor 100 und 200
+Freigestellte Schachtelfotos für Kodak Kodacolor 100 und 200 (img/kodak-kodacolor100.webp, img/kodak-kodacolor200.webp), eingetragen in `SEED_IMG` und sw.js.
