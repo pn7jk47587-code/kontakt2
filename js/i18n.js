@@ -513,7 +513,7 @@ Box Speed	Box speed
 Unterbelichtet	Underexposed
 Überbelichtet	Overexposed
 Tageslicht	Daylight
-Innen	Indoors
+Hauttöne	Skin tones
 Kunstlicht	Artificial light
 Blitz	Flash
 Nacht	Night

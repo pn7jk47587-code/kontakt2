@@ -3044,3 +3044,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* v290: Raster eines Kartenstapels */
 .mpsub { margin: 4px 12px 0; font-size: 13px; color: var(--muted); }
+
+/* v291: Position im Filmtagebuch */
+.diarypos { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0 4px; }
+.diarypage { touch-action: pan-y; }

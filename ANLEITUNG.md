@@ -1123,3 +1123,6 @@ Seit v271 blieben die Vorschauen auf der Karte grau. Ursache: Das Nachladen star
 
 ## v290: Kartenstapel öffnen ein Raster
 Ein Stapel auf der Karte öffnet `#/karte/ort`: alle Fotos des Stapels als Raster, nach Rolle gruppiert, oben Ort, Anzahl, Rollen und Zeitraum. Ein einzelnes Foto öffnet sich direkt. In der Fotoansicht bleibt das Wischen innerhalb des Stapels. Zurück: Foto → Raster → Karte. Die Karte steht nach dem Zurückkehren wieder an derselben Stelle und im selben Zoom (`kb-map-cam`), statt neu auf den Fotoschwerpunkt zu springen. Vorher zoomte ein Tippen auf einen Stapel um drei Stufen hinein.
+
+## v291: Filmtagebuch mit Hauttönen und Wischen
+„Hauttöne“ steht als eigene Fotokarte oben, direkt unter dem Filmnamen. Die Lichtsituation „Innen“ entfällt, vorhandene Innen-Fotos wandern beim Öffnen nach „Kunstlicht“. Wischen nach rechts öffnet den nächsten Tagebucheintrag, nach links den vorigen, in der Reihenfolge der Übersicht. Beim ersten Eintrag geht nur rechts, beim letzten nur links. Unten steht „2 von 5“. Wischen in Notizfeld, Bewertung und Fotoreihen bleibt ohne Wirkung.

@@ -1,8 +1,10 @@
 /* Filmtagebuch: eigene Erfahrungen je Film, mit Notizen und Beispielfotos nach Lichtsituation.
    Gespeichert in „meta“ unter der Kennung diary:<Film-ID>, damit keine neue Datenbank-Tabelle nötig ist. */
+// v291: „Innen“ entfällt (geht in „Kunstlicht“ auf), „Hauttöne“ steht oben über der Bewertung
+const DIARY_SKIN = ['haut', 'Hauttöne'];
 const DIARY_TAGS = [
   ['box', 'Box Speed'], ['unter', 'Unterbelichtet'], ['ueber', 'Überbelichtet'], ['tag', 'Tageslicht'],
-  ['innen', 'Innen'], ['kunst', 'Kunstlicht'], ['blitz', 'Blitz'], ['nacht', 'Nacht']
+  ['kunst', 'Kunstlicht'], ['blitz', 'Blitz'], ['nacht', 'Nacht']
 ];
 const DIARY_BACK = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M19 12H6M11.5 6 5.5 12l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -41,6 +43,7 @@ async function viewDiary(stockId) {
   if (!stock) { location.replace('#/tagebuch'); return; }
   const d = await getDiary(stockId);
   d.photos = d.photos || [];
+  if (d.photos.some(p => p.tag === 'innen')) { d.photos.forEach(p => { if (p.tag === 'innen') p.tag = 'kunst'; }); await DB.put('meta', d); }
   setHeader(U.stockLabel(stock), { action: diaryHas(d) ? `<button class="trashbtn" id="dDel" aria-label="Tagebucheintrag löschen" title="Tagebucheintrag löschen">${TRASH_BTN('').match(/<svg[\s\S]*<\/svg>/)[0]}</button>` : '' });
   const save = () => DB.put('meta', d);
   // Ganzen Eintrag löschen (Notizen und Fotos), mit Rückgängig
@@ -64,6 +67,7 @@ async function viewDiary(stockId) {
   // zu einem anderen Film dessen Notizen und Fotos zusätzlich in den zuvor geöffneten Eintrag.
   view.innerHTML = `<div class="diarypage">
     <div class="diaryhead"><span class="stockart">${await filmArt(stock, 56)}</span><div><b>${U.esc(U.stockLabel(stock))}</b><br><span class="sub2">ISO ${U.esc(stock.isoLabel || stock.boxIso || '?')}</span></div></div>
+    ${card(DIARY_SKIN)}
     <div class="card"><div class="titlefld raterow"><span>Bewertung</span>${rateHtml(d.rate ?? null, 'dRate')}</div>
       <label class="fld"><span>Deine Erfahrungen</span><textarea id="dNotes" rows="5">${U.esc(d.notes || '')}</textarea></label></div>
     <p class="hint pad">Wähle für jede Lichtsituation Fotos aus deinen Rollen mit diesem Film.</p>
@@ -97,6 +101,28 @@ async function viewDiary(stockId) {
     const img = e.target.closest('img[data-img]');
     if (img) zoom(await U.imgUrl(img.dataset.img) || img.src);
   });
+  // v291: Wischen nach rechts zum nächsten Tagebucheintrag, nach links zurück. Reihenfolge wie in der Übersicht.
+  const stocks = new Map((await DB.all('stocks')).map(s => [s.id, s]));
+  const order = (await allDiaries()).filter(x => diaryHas(x) || x.stockId === stockId).sort((a, b) => U.stockLabel(stocks.get(a.stockId)).localeCompare(U.stockLabel(stocks.get(b.stockId)))).map(x => x.stockId);
+  const at = order.indexOf(stockId), next = order[at + 1], prev = at > 0 ? order[at - 1] : null;
+  let sx = null, sy = 0, dx = 0;
+  page.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('textarea, input, .rate, .dtgrid')) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; }, { passive: true });
+  page.addEventListener('touchmove', e => {
+    if (sx == null) return;
+    dx = e.touches[0].clientX - sx; const dy = e.touches[0].clientY - sy;
+    if (Math.abs(dy) > Math.abs(dx)) { if (Math.abs(dy) > 12) { sx = null; page.style.transform = ''; } return; }
+    const ok = dx > 0 ? next : prev;
+    page.style.transform = `translateX(${ok ? dx * 0.6 : dx * 0.15}px)`;
+  }, { passive: true });
+  page.addEventListener('touchend', () => {
+    if (sx == null) return; sx = null;
+    const to = dx > 70 ? next : dx < -70 ? prev : null;
+    if (!to) { page.style.transition = 'transform .2s'; page.style.transform = ''; return; }
+    page.style.transition = 'transform .18s, opacity .18s'; page.style.transform = `translateX(${dx > 0 ? 100 : -100}%)`; page.style.opacity = '0';
+    U.haptic && U.haptic(8);
+    setTimeout(() => location.replace('#/tagebuch/' + to), 170);
+  });
+  if (order.length > 1) page.insertAdjacentHTML('beforeend', `<p class="diarypos">${at + 1} von ${order.length}</p>`);
   diaryBackBtn('#/profil', 'Zurück zum Profil');
 }
 
@@ -105,7 +131,7 @@ async function diaryCardHtml(stock) {
   if (!stock) return '';
   const d = await getDiary(stock.id);
   const photos = d.photos || [];
-  const groups = DIARY_TAGS.map(([k, label]) => [label, photos.filter(p => p.tag === k)]).filter(([, ps]) => ps.length);
+  const groups = [DIARY_SKIN, ...DIARY_TAGS].map(([k, label]) => [label, photos.filter(p => p.tag === k)]).filter(([, ps]) => ps.length);
   const th = {};
   for (const p of photos) th[p.imgId] = await U.imgUrl(p.imgId, true);
   return `<section class="diarycard">
