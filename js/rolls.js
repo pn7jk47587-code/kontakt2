@@ -1450,7 +1450,7 @@ async function viewFrame(idWithQuery) {
     ${frame.meter ? `<p class="meterlast"><span>Letzte Messung</span> <b>LW ${(Math.round(frame.meter.ev100 * 10) / 10).toLocaleString(I18N.locale())}</b> <span>bei ISO ${U.esc(String(frame.meter.iso || frame.meter.ei || ''))}</span></p>` : ''}
     <div class="placetime">
       <div class="placefld1"><input id="framePlace" list="framePlaceList" maxlength="80" value="${U.esc(frame.place || '')}" enterkeyhint="done" autocomplete="off" aria-label="Ort"><datalist id="framePlaceList"></datalist><button type="button" class="placepin placemap" id="framePlaceMap" aria-label="Ort auf der Karte wählen">${MAP_PICK_IC}</button><button type="button" class="placepin" id="framePlaceGps" aria-label="Standort abfragen">${PIN_IC}</button></div>
-      <div class="timefld${frame.date ? ' has' : ''}" id="timeFld"><label class="timeedit"><span id="frameTimeTxt">${frame.date ? fmtShot(frame.date) : ''}</span><input type="datetime-local" id="frameTime" value="${U.esc(String(frame.date || '').slice(0, 16))}" aria-label="Aufnahmezeit ändern"></label><button type="button" class="clockbtn" id="timeNow" aria-label="Aktuelle Uhrzeit eintragen">${CLOCK_IC}</button></div>
+      <div class="timefld tf2" id="timeFld"><label class="tfday"><span id="frameDayTxt"></span><input type="date" id="frameDay" aria-label="Aufnahmetag"></label><label class="tfclock"><span id="frameClockTxt"></span><input type="time" id="frameClock" aria-label="Uhrzeit"></label>${(roll?.status || 'entwurf') === 'entwurf' ? `<button type="button" class="clockbtn" id="timeNow" aria-label="Jetzt">${CLOCK_IC}</button>` : ''}</div>
     </div>
     <span class="placecoord" id="framePlaceCoord">${U.esc(fmtCoord(frame))}</span>
     <p class="framewx" id="frameWx" hidden></p>
@@ -1508,19 +1508,33 @@ async function viewFrame(idWithQuery) {
     draw(w);
   };
   // Aufnahmezeit: steht neben dem Ort, minutengenau; von Hand geändert zählt sie als gesetzt
-  const showTime = () => { showWx(); view.querySelector('#frameTimeTxt').textContent = frame.date ? fmtShot(frame.date) : ''; view.querySelector('#frameTime').value = String(frame.date || '').slice(0, 16); view.querySelector('#timeFld').classList.toggle('has', !!frame.date); };
-  // Uhrsymbol: trägt die aktuelle Uhrzeit minutengenau ein (erst dann, nicht automatisch)
-  view.querySelector('#timeNow').addEventListener('click', () => {
-    frame.date = nowLocal().slice(0, 16) + ':00'; frame.dateSet = true; delete frame.wx;
-    if (!frame.shot) frame.shot = true;
+  // v302: Tag und Uhrzeit getrennt (wie in der Fotoansicht). Das gemeinsame Datum-Uhrzeit-Feld setzte auf dem iPhone
+  // beim Ändern der Uhrzeit den Tag auf heute zurück, weil die App den Wert während des offenen Wählers neu schrieb.
+  const fDay = () => String(frame.date || '').slice(0, 10);
+  const fClock = () => { const x = String(frame.date || '').slice(11, 16); return x && x !== '12:00' ? x : ''; };
+  const fGuess = () => { const near = all.filter(x => x.date && x.id !== frame.id).sort((a, b) => Math.abs((a.index || 0) - (frame.index || 0)) - Math.abs((b.index || 0) - (frame.index || 0)))[0]; return String(near?.date || roll?.loadedAt || '').slice(0, 10) || nowLocal().slice(0, 10); };
+  const showTime = () => {
+    showWx();
+    const dd = fDay(), tt = fClock();
+    view.querySelector('#frameDayTxt').textContent = dd ? dd.slice(8, 10) + '.' + dd.slice(5, 7) + '.' + dd.slice(2, 4) : '--.--.--';
+    view.querySelector('#frameClockTxt').textContent = tt || '--:--';
+    view.querySelector('#frameDayTxt').classList.toggle('dim', !dd); view.querySelector('#frameClockTxt').classList.toggle('dim', !tt);
+    const di = view.querySelector('#frameDay'), ci = view.querySelector('#frameClock');
+    if (document.activeElement !== di) di.value = dd || fGuess();
+    if (document.activeElement !== ci) ci.value = tt || '12:00';
+    view.querySelector('#timeNow')?.toggleAttribute('hidden', !!frame.date);
+  };
+  const setWhen = (day, tm) => {
+    frame.date = day ? `${day}T${tm || '12:00'}:00` : null; frame.dateSet = !!day; delete frame.wx;
+    if (day && !frame.shot) frame.shot = true;
     showTime(); clearTimeout(t); DB.put('frames', frame); U.haptic && U.haptic(10);
-  });
-  view.querySelector('#frameTime').addEventListener('change', e => {
-    const v = e.target.value;
-    frame.date = v ? v + ':00' : null; frame.dateSet = !!v; delete frame.wx;
-    if (v && !frame.shot) frame.shot = true;
-    showTime(); clearTimeout(t); DB.put('frames', frame); U.haptic && U.haptic(10);
-  });
+  };
+  view.querySelector('#timeNow')?.addEventListener('click', () => { const n = nowLocal(); setWhen(n.slice(0, 10), n.slice(11, 16)); });
+  view.querySelector('#frameDay').addEventListener('change', e => setWhen(e.target.value, fClock()));
+  view.querySelector('#frameDay').addEventListener('blur', e => { if (!fDay() && e.target.value) setWhen(e.target.value, fClock()); else showTime(); });
+  view.querySelector('#frameClock').addEventListener('change', e => setWhen(fDay() || fGuess(), e.target.value));
+  view.querySelector('#frameClock').addEventListener('blur', showTime);
+  showTime();
   const drawTop = () => { view.querySelector('#frameFilters').innerHTML = filterChips() + (isIR && frame.iso ? `<span class="ffchip iso">ISO ${U.esc(frame.iso)}</span>` : ''); };
   // Filter: erst „Mit Filter“ wählen, dann öffnet sich die Suche. Gewählte Filter stehen darunter, ein Tipp auf „Ändern“ öffnet die Suche erneut.
   const setFilters = ids => {
