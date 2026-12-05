@@ -3119,3 +3119,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .tf2 .dim { opacity: .45; }
 .tf2 .clockbtn { border-left: 1px solid var(--line); width: 40px; }
 .tf2 .clockbtn[hidden] { display: none; }
+/* v305: Uhrzeitfeld darf den Jetzt-Knopf nicht überdecken */
+.tf2 label { overflow: hidden; }
+.tf2 label input { min-width: 0 !important; max-width: 100% !important; }
+.placetime .timefld.tf2 { flex: 0 0 auto; }
+.tf2 label { padding: 0 7px; white-space: nowrap; flex: none; font-size: 15px; }
+.placetime:has(.tf2) { grid-template-columns: minmax(0, 1fr) auto; }
+.placetime .tf2 .clockbtn { width: 38px; }

@@ -1168,3 +1168,6 @@ Beim Öffnen eines Albums und von „Alle Fotos“ stehen Fotos mit Datum chrono
 
 ## v304: Haken beim Sortieren, Handreihenfolge bleibt
 Im Album erscheint im Modus „Reihenfolge ändern“ unten rechts ein Haken, der den Modus beendet. Vorher verschwand der Fertig-Knopf nach dem ersten Verschieben. Der Hinweissatz über dem Raster entfällt. Wer von Hand verschiebt, setzt `roll.manualOrder`: Die Rolle wird dann beim Öffnen nicht mehr nach Datum geordnet (v303). Ändert man danach ein Datum (Fotoansicht, Bildeintrag, „Tag“ für mehrere Fotos), wird wieder nach Datum geordnet und `manualOrder` gelöscht. Es gilt also, was zuletzt getan wurde.
+
+## v305: Jetzt-Knopf in der Frames-Ansicht zurück
+Bei Rollen in der Kamera steht der Uhr-Knopf („jetzt“) im Bildeintrag wieder dauerhaft neben Tag und Uhrzeit, auch wenn schon eine Zeit eingetragen ist. In fertigen Alben gibt es ihn nicht. Außerdem überdeckte das unsichtbare Uhrzeitfeld den Knopf (er war nicht antippbar), und der Tag wurde abgeschnitten. Das Feld für Tag, Uhrzeit und Knopf nimmt jetzt so viel Breite, wie es braucht, der Ort den Rest.

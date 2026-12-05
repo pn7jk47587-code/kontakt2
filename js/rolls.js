@@ -1522,7 +1522,7 @@ async function viewFrame(idWithQuery) {
     const di = view.querySelector('#frameDay'), ci = view.querySelector('#frameClock');
     if (document.activeElement !== di) di.value = dd || fGuess();
     if (document.activeElement !== ci) ci.value = tt || '12:00';
-    view.querySelector('#timeNow')?.toggleAttribute('hidden', !!frame.date);
+    // v305: „jetzt“ bleibt bei Rollen in der Kamera immer sichtbar, auch wenn schon eine Zeit eingetragen ist
   };
   const setWhen = (day, tm) => {
     CHRONO_PENDING.add(frame.rollId);
