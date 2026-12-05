@@ -3109,3 +3109,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* v298: Abbrechen in der Auswahlleiste */
 .pickbar .pbx { flex: 0 0 auto; width: 40px; height: 40px; margin-left: -6px; }
+
+/* v300: zuletzt gewählte Orte als Leiste über der Karte, neueste links */
+.mappick .mphist { flex-direction: row; overflow-x: auto; gap: 8px; margin: 0 0 10px; padding-bottom: 2px; scrollbar-width: none; }
+.mappick .mphist .mpitem { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px 9px 10px; border-radius: 20px; white-space: nowrap; max-width: 70vw; }
+.mappick .mphist .mpitem span { overflow: hidden; text-overflow: ellipsis; }
+.mappick .mphist .mpitem svg { width: 16px; height: 16px; flex: none; color: var(--teal); }
+.mappick .mphist .mpitem:first-child { border-color: var(--teal); }

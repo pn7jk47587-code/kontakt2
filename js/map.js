@@ -230,8 +230,14 @@ async function viewMap() {
    Suche über OpenStreetMap Nominatim (nur auf Tastendruck, keine Vorschläge beim Tippen, wie es die Nutzungsregeln verlangen). */
 const MAP_PICK_IC = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 6.5 9 4l6 2.5 5.5-2.5v13.5L15 20l-6-2.5-5.5 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>';
 // Zuletzt eingetragene Orte mit Koordinaten, neueste zuerst, jeder Name einmal
+// v300: zuletzt gewählte Orte in der Reihenfolge der Auswahl (neueste zuerst), unabhängig vom Aufnahmedatum der Fotos
+function rememberPlace(p) {
+  if (!p || !p.name || p.lat == null) return;
+  try { const l = JSON.parse(localStorage.getItem('kb-recent-places') || '[]').filter(x => x.name !== p.name); l.unshift({ name: p.name, lat: +p.lat, lng: +p.lng, cc: p.cc || null }); localStorage.setItem('kb-recent-places', JSON.stringify(l.slice(0, 12))); } catch (_) {}
+}
 async function recentPlaces(n) {
   const seen = new Set(), out = [];
+  try { for (const p of JSON.parse(localStorage.getItem('kb-recent-places') || '[]')) { if (seen.has(p.name)) continue; seen.add(p.name); out.push(p); if (out.length >= n) return out; } } catch (_) {}
   const fr = (await DB.all('frames')).filter(f => f.place && f.placeLat != null).map(f => ({ f, at: String(f.placeAt || f.date || '') })).sort((a, b) => b.at.localeCompare(a.at));
   for (const { f, at } of fr) { if (seen.has(f.place)) continue; seen.add(f.place); out.push({ name: f.place, lat: +f.placeLat, lng: +f.placeLng, cc: f.placeCC, when: at }); if (out.length >= n) break; }
   return out;
@@ -242,19 +248,20 @@ async function openMapPicker(start, onPick, opts = {}) {
   ov.innerHTML = `<div class="modal mappick" role="dialog" aria-modal="true" aria-label="Ort auf der Karte wählen">
     <form class="mpsearch" id="mpForm"><input id="mpQ" type="search" enterkeyhint="search" autocomplete="off" aria-label="Ort suchen" placeholder="Suchen"><button type="submit" class="mpgo" aria-label="Suchen">${typeof SEARCH_IC !== 'undefined' ? SEARCH_IC : '⌕'}</button></form>
     <div class="mpres" id="mpRes" hidden></div>
+    <div class="mphist" id="mpHist" hidden></div>
     <div class="mpmapwrap"><div id="mpMap" class="mpmap"></div><span class="mppin" aria-hidden="true">${typeof PIN_IC !== 'undefined' ? PIN_IC : ''}</span></div>
     <p class="mpname sub2" id="mpName"></p>
-    <div class="mphist" id="mpHist" hidden></div>
     <div class="modalfoot"><button class="closex" id="mpNo" aria-label="Abbrechen">${ART.x}</button><button class="okbtn" id="mpOk" aria-label="Ort übernehmen">${ART.check}</button></div>
   </div>`;
   document.body.appendChild(ov);
   const close = () => ov.remove();
+  const pick0 = onPick; onPick = p => { rememberPlace(p); pick0(p); };
   ov.querySelector('#mpNo').addEventListener('click', close);
-  // Unter der Karte: die zuletzt eingetragenen Orte (höchstens 5), antippen übernimmt den Ort direkt
-  recentPlaces(5).then(list => {
+  // Über der Karte: die zuletzt eingetragenen Orte (höchstens 5), antippen übernimmt den Ort direkt
+  recentPlaces(8).then(list => {
     const box = ov.querySelector('#mpHist'); if (!list.length || !box) return;
     box.hidden = false;
-    box.innerHTML = `<div class="qlabel">Zuletzt eingetragen</div>` + list.map((p, i) => `<button type="button" class="mpitem" data-h="${i}"><span>${U.esc(p.name)}</span>${p.when ? `<span class="sub2">${U.esc(U.fmtDate(p.when.slice(0, 10)))}</span>` : ''}</button>`).join('');
+    box.innerHTML = list.map((p, i) => `<button type="button" class="mpitem" data-h="${i}">${typeof PIN_IC !== 'undefined' ? PIN_IC : ''}<span>${U.esc(p.name)}</span></button>`).join('');
     box.querySelectorAll('[data-h]').forEach(b => b.addEventListener('click', () => { const p = list[+b.dataset.h]; try { window.__mpMap?.remove(); } catch (_) {} close(); onPick({ lat: p.lat, lng: p.lng, name: p.name, cc: p.cc || null }); }));
   });
   try { await loadMapLibre(); } catch (e) { ov.querySelector('#mpName').textContent = e.message; return; }

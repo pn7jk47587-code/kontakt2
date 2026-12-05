@@ -1153,3 +1153,6 @@ Die Leiste für Ort und Tag mehrerer Fotos hat links ein × zum Abbrechen. Ein v
 
 ## v299: Kalender öffnet beim passenden Monat
 Hat ein Foto noch keinen Tag, steht im Kalender der Fotoansicht schon ein Vorschlag: der Tag des nächstgelegenen Fotos derselben Rolle mit Datum, sonst der Einlegetag der Rolle. Angezeigt bleibt „--.--.----“, bis ein Tag gewählt ist. Wird der Vorschlag unverändert bestätigt, übernimmt die App ihn beim Schließen des Kalenders.
+
+## v300: Zuletzt gewählte Orte oben in der Kartenauswahl
+Beim Ort wählen über die Karte stehen die zuletzt gewählten Orte als Leiste direkt unter der Suche, der neueste links (hervorgehoben). Ein Tipp trägt ihn ein. Die Reihenfolge ist die der Auswahl (`kb-recent-places` im Gerätespeicher, bis 12 Orte), nicht das Aufnahmedatum der Fotos. Vorher wurde nach Foto-Datum sortiert, und Orte aus „Ort für mehrere Fotos“ hatten keinen Zeitstempel, deshalb stand der zuletzt gewählte Ort oft nicht vorne. Ältere Orte aus den Fotos füllen die Leiste auf.
