@@ -1141,3 +1141,6 @@ Das Abzeichen zählt selbst gespulte Patronen aus dem Bulk Loader, die noch im K
 
 ## v295: Karte ruhiger
 Zeitleiste ohne Abspielknopf und nur nach Tippen auf die Uhr rechts (Knopfspalte). Beim Ziehen werden die Stapel nicht mehr neu gebaut, nur ein- und ausgeblendet und neu gezählt (`applyTime`), das Wärmebild bekommt die neuen Punkte, gebündelt pro Bildschirmbild. Berührungen auf der Leiste verschieben die Karte nicht mehr. Ein Stapel öffnet nur die Fotos, die im gewählten Zeitraum liegen. Rollenauswahl als App-übliche Liste mit Filmbild, Name, Datum und Zahl der Orte. Im Ortsraster stehen die Fotos oben, der Steckbrief klein darunter.
+
+## v296: Fotos ordnen sich nach Datum
+Wird bei Fotos einer Rolle ein Tag eingetragen (einzeln in der Fotoansicht oder für mehrere im Album), ordnet die App die Fotos mit Datum chronologisch (`autoChrono`). Fotos ohne Datum bleiben an ihrem Platz, getauscht werden nur die Plätze mit Datum, mit allen Angaben wie beim Verschieben von Hand. Gleicher Tag ohne Uhrzeit behält die bisherige Reihenfolge. Nach einer Änderung in der Fotoansicht geschieht das erst beim Zurückkehren ins Album oder zu „Alle Fotos“, damit das gezeigte Foto nicht wechselt. Von Hand sortierte Reihenfolgen bleiben, bis wieder ein Datum geändert wird.
