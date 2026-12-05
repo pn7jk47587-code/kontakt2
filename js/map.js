@@ -99,7 +99,7 @@ async function viewMap() {
         e.stopPropagation();
         const lngs = g.items.map(p => +p.f.placeLng), lats = g.items.map(p => +p.f.placeLat);
         const same = Math.max(...lngs) - Math.min(...lngs) < 1e-4 && Math.max(...lats) - Math.min(...lats) < 1e-4;
-        if (g.items.length === 1 || same || map.getZoom() >= 17.5) location.hash = (first.f.imgId ? '#/foto/alle/' : '#/bild/') + first.f.id;
+        if (g.items.length === 1 || same || map.getZoom() >= 17.5) { try { sessionStorage.setItem('kb-from-map', '1'); } catch (_) {} location.hash = (first.f.imgId ? '#/foto/alle/' : '#/bild/') + first.f.id; }
         else map.easeTo({ center: [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2], zoom: Math.min(18, map.getZoom() + 3) });
       });
       const label = node.getAttribute('aria-label');

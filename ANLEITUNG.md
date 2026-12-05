@@ -1114,3 +1114,6 @@ Wählt man beim Film einlegen eine selbst gespulte Patrone aus dem Kühlschrank,
 
 ## v287: Produktfotos Kodacolor 100 und 200
 Freigestellte Schachtelfotos für Kodak Kodacolor 100 und 200 (img/kodak-kodacolor100.webp, img/kodak-kodacolor200.webp), eingetragen in `SEED_IMG` und sw.js.
+
+## v288: Zurück aus einem Kartenfoto führt zur Karte
+Öffnet man auf der Karte ein Foto, merkt sich die App das (sessionStorage `kb-from-map`). Der Zurück-Pfeil führt dann zur Karte statt zu „Alle Fotos“, auch nach Wischen zu anderen Fotos. Der Merker verfällt, sobald man eine andere Ansicht als Foto oder Karte öffnet.

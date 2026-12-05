@@ -318,6 +318,7 @@ function restoreAnchor() {
   const go = () => { const el = document.querySelector(a.sel); if (!el || !el.offsetHeight) return; const r = el.getBoundingClientRect(); window.scrollTo(0, Math.max(0, r.top + window.scrollY - (window.innerHeight - r.height) / 2)); };
   requestAnimationFrame(go); setTimeout(go, 260);
 }
+const fromMap = () => { try { return sessionStorage.getItem('kb-from-map') === '1'; } catch (_) { return false; } };
 async function goUp() {
   const modals = document.querySelectorAll('.modalbg');
   if (modals.length) { modals[modals.length - 1].remove(); return; }
@@ -325,6 +326,7 @@ async function goUp() {
   if (sheet) { sheet.click(); return; }
   const parts = (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
   if (parts[0] === 'album' && parts[2] === 'buch') { location.hash = '#/album/' + parts[1]; return; }
+  if ((parts[0] === 'foto' || parts[0] === 'bild') && fromMap()) { goHash('#/karte'); return; }
   if (parts[0] === 'foto' && !document.querySelector('.modalbg')) { goHash(parts[1] === 'alle' ? '#/alle-fotos' : '#/album/' + parts[1]); return; }
   // Aus den Einstellungen geöffnete Seite: zurück in die Einstellungen
   try {
@@ -340,6 +342,7 @@ function parentHash(hash = location.hash) {
   const parts = (hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
   if (!parts.length) return null;
   if (parts[0] === 'album' && parts[2] === 'buch') return '#/album/' + parts[1];
+  if ((parts[0] === 'foto' || parts[0] === 'bild') && fromMap()) return '#/karte';
   if (parts[0] === 'foto') return parts[1] === 'alle' ? '#/alle-fotos' : '#/album/' + parts[1];
   return { rolle: '#/', album: '#/', film: '#/filme', filme: '#/profil', rechner: '#/profil', mehr: '#/profil', kameras: '#/profil', 'alle-fotos': '#/profil', karte: '#/profil', tagebuch: parts[1] ? '#/tagebuch' : '#/profil', profil: '#/', schrank: '#/profil', archiv: '#/alle-fotos', analytics: '#/profil', kamera: '#/schrank/kameras', objektiv: '#/schrank/objektive' }[parts[0]] || '#/';
 }
@@ -489,6 +492,8 @@ async function routeView() {
   window.scrollTo(0, 0);
   try {
     if (!PROFILE && parts[0] !== 'willkommen') { location.replace('#/willkommen'); return; }
+    // v288: aus der Karte geöffnete Fotos führen zurück zur Karte. Merker gilt, bis man Foto- und Kartenansicht verlässt.
+    if (!['foto', 'bild', 'karte'].includes(parts[0])) { try { sessionStorage.removeItem('kb-from-map'); } catch (_) {} }
     if (parts.length === 0) return await viewRolls();
     switch (parts[0]) {
       case 'rolle':
