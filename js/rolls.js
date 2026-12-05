@@ -1525,6 +1525,7 @@ async function viewFrame(idWithQuery) {
     view.querySelector('#timeNow')?.toggleAttribute('hidden', !!frame.date);
   };
   const setWhen = (day, tm) => {
+    CHRONO_PENDING.add(frame.rollId);
     frame.date = day ? `${day}T${tm || '12:00'}:00` : null; frame.dateSet = !!day; delete frame.wx;
     if (day && !frame.shot) frame.shot = true;
     showTime(); clearTimeout(t); DB.put('frames', frame); U.haptic && U.haptic(10);
@@ -1943,7 +1944,9 @@ async function openPlaceChooser(onPick, opts = {}) {
 }
 let ALBUM_PICK = false, ALBUM_PICKED = new Set();
 async function viewAlbum(id) {
-  CHRONO_PENDING.delete(id); { const r0 = await DB.get('rolls', id); if (r0 && (r0.status || 'entwurf') !== 'entwurf') await autoChrono(id); }
+  // v304: zuletzt Gewolltes gilt. Datum geändert: nach Datum ordnen und eine Handreihenfolge aufheben. Von Hand sortiert: so lassen.
+  { const r0 = await DB.get('rolls', id), forced = CHRONO_PENDING.delete(id);
+    if (r0 && (r0.status || 'entwurf') !== 'entwurf' && !ALBUM_SORT && (forced || !r0.manualOrder)) { if (forced && r0.manualOrder) { delete r0.manualOrder; await DB.put('rolls', r0); } await autoChrono(id); } }
   const d = await albumData(id);
   if (!d) { location.replace('#/'); return; }
   // Kopfzeile nur mit Titel. Film, Kamera und Entwicklung erreicht man über die gut sichtbare Zeile unter dem Namen (vorher „Rolle“ klein oben rechts).
@@ -1970,7 +1973,7 @@ async function viewAlbum(id) {
     </div>
     <div class="albtools">${albumToolsHtml(d, sheetBtn, addPhotosBtn, phoneBtn)}</div>
     ${''}
-    ${ALBUM_SORT ? '<p class="hint pad sorthint">Halte ein Foto kurz gedrückt und ziehe es an die richtige Stelle. Blende, Zeit, Notiz und alle anderen Einträge wandern mit.</p>' : ''}
+    ${''}
     <div class="photogrid${ALBUM_SORT ? ' sorting' : ''}${ALBUM_PICK ? ' picking' : ''}" data-roll="${id}">${d.frames.map((f, i) => `<a href="#/foto/${id}/${f.id}" data-fid="${f.id}" aria-label="Bild ${frameLabel(f)}"><img ${f.imgId ? `data-iid="${f.imgId}"` : ''} alt="" draggable="false">${ALBUM_SORT ? `<span class="sortnum">${frameLabel(f)}</span>` : ALBUM_PICK ? '<span class="pickmark" aria-hidden="true"></span>' : (f.leak ? '<span class="leakdot" title="Lightleak"></span>' : '')}</a>`).join('')}</div>
     <div class="modewrap"><a class="modebtn" href="#/album/${id}/buch"><span class="mbicon">${ART.album}</span><span>Fotoalbum ansehen</span></a></div>
     ${leakCam ? `<div class="modewrap"><button class="btn ghost small" id="leakEdit">${d.roll.leaksMarked ? 'Lightleaks ändern' : 'Lightleaks markieren'}</button></div>` : ''}`;
@@ -2033,6 +2036,14 @@ async function viewAlbum(id) {
   while (PHOTOSORT_OFF.length) PHOTOSORT_OFF.pop()();
   U.lazyImgs(view);   // v280: Vorschauen nach Bedarf (v271 hatte hier die Variable thumbs entfernt)
   if (ALBUM_SORT) view.querySelectorAll('.photogrid.sorting').forEach(g => setupPhotoSort(g, () => viewAlbum(id)));
+  // v304: Haken unten rechts beendet das Sortieren
+  document.querySelectorAll('.donebtn.sortdone').forEach(x => x.remove());
+  if (ALBUM_SORT) {
+    const done = document.createElement('button'); done.type = 'button';
+    done.className = 'donebtn sortdone'; done.setAttribute('aria-label', 'Fertig'); done.innerHTML = ART.check;
+    done.addEventListener('click', async () => { done.remove(); ALBUM_SORT = false; U.haptic && U.haptic([12, 40, 12]); const y = window.scrollY; await viewAlbum(id); window.scrollTo(0, y); });
+    view.appendChild(done);
+  }
   let pick = null;
   try { pick = sessionStorage.getItem('kb-leakpick'); if (pick === id) sessionStorage.removeItem('kb-leakpick'); } catch (_) {}
   if (leakCam && pick === id) setTimeout(() => openLeakPicker(d.roll, () => route()), 350);
@@ -2624,7 +2635,8 @@ function setupPhotoSort(grid, redraw = viewAllPhotos) {
       await DB.put('frames', { ...keep, ...content[i] });
     }
     U.haptic && U.haptic([15, 40, 15]);
-    document.querySelectorAll('.donebtn').forEach(x => x.remove()); const y = window.scrollY; await redraw(); window.scrollTo(0, y);
+    for (const rid of new Set(fr.map(f => f.rollId))) { const r = await DB.get('rolls', rid); if (r) { r.manualOrder = true; await DB.put('rolls', r); } }
+    const y = window.scrollY; await redraw(); window.scrollTo(0, y);
   };
   // Beim Neuzeichnen und beim Verlassen der Seite die Dokument-Listener wieder abmelden
   const off = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); document.removeEventListener('pointercancel', end); };
@@ -2652,11 +2664,11 @@ async function autoChrono(rollId, list) {
 }
 async function autoChronoAll() {
   // Rollen in der Kamera bleiben unberührt: dort entspricht die Bildnummer dem Bild auf dem Film
-  const live = new Set((await DB.all('rolls')).filter(r => (r.status || 'entwurf') === 'entwurf').map(r => r.id));
+  const live = new Set((await DB.all('rolls')).filter(r => (r.status || 'entwurf') === 'entwurf' || r.manualOrder).map(r => r.id));
   const by = new Map(); (await DB.all('frames')).forEach(f => { if (!by.has(f.rollId)) by.set(f.rollId, []); by.get(f.rollId).push(f); });
   for (const [id, list] of by) if (!live.has(id) && list.some(f => f.date)) await autoChrono(id, list);
 }
-async function flushChrono() { for (const id of [...CHRONO_PENDING]) { CHRONO_PENDING.delete(id); const r0 = await DB.get('rolls', id); if (r0 && (r0.status || 'entwurf') === 'entwurf') continue; await autoChrono(id); } }
+async function flushChrono() { for (const id of [...CHRONO_PENDING]) { CHRONO_PENDING.delete(id); const r0 = await DB.get('rolls', id); if (!r0 || (r0.status || 'entwurf') === 'entwurf') continue; if (r0.manualOrder) { delete r0.manualOrder; await DB.put('rolls', r0); } await autoChrono(id); } }
 window.addEventListener('hashchange', () => { while (PHOTOSORT_OFF.length) PHOTOSORT_OFF.pop()(); });
 
 // Alle Fotos: Rollen sortieren und Fotos nach einem Teil aus dem Kameraschrank filtern (auch fürs Blättern in der Einzelansicht)
@@ -2690,7 +2702,7 @@ function arrangeAllPhotos(d) {
 }
 
 async function viewAllPhotos() {
-  CHRONO_PENDING.clear(); await autoChronoAll();
+  await flushChrono(); await autoChronoAll();
   // Archivieren oben rechts in der Kopfzeile, nur in dieser Ansicht
   setHeader('Alle Fotos');
   const d = await albumData('alle');

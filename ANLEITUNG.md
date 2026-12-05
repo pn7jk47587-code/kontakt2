@@ -1165,3 +1165,6 @@ Im Bildeintrag (Frames, Blende, Zeit, Ort) war die Aufnahmezeit ein gemeinsames 
 
 ## v303: Fotos ohne Datum ans Ende
 Beim Öffnen eines Albums und von „Alle Fotos“ stehen Fotos mit Datum chronologisch vorne, Fotos ohne Datum dahinter in ihrer bisherigen Reihenfolge. So sieht man, wo noch ein Datum fehlt. Rollen in der Kamera bleiben unberührt, weil dort die Bildnummer dem Bild auf dem Film entspricht. Eine Rolle ganz ohne Datum bleibt, wie sie ist.
+
+## v304: Haken beim Sortieren, Handreihenfolge bleibt
+Im Album erscheint im Modus „Reihenfolge ändern“ unten rechts ein Haken, der den Modus beendet. Vorher verschwand der Fertig-Knopf nach dem ersten Verschieben. Der Hinweissatz über dem Raster entfällt. Wer von Hand verschiebt, setzt `roll.manualOrder`: Die Rolle wird dann beim Öffnen nicht mehr nach Datum geordnet (v303). Ändert man danach ein Datum (Fotoansicht, Bildeintrag, „Tag“ für mehrere Fotos), wird wieder nach Datum geordnet und `manualOrder` gelöscht. Es gilt also, was zuletzt getan wurde.
