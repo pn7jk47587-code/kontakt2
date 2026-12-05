@@ -248,20 +248,20 @@ async function openMapPicker(start, onPick, opts = {}) {
   ov.innerHTML = `<div class="modal mappick" role="dialog" aria-modal="true" aria-label="Ort auf der Karte wählen">
     <form class="mpsearch" id="mpForm"><input id="mpQ" type="search" enterkeyhint="search" autocomplete="off" aria-label="Ort suchen" placeholder="Suchen"><button type="submit" class="mpgo" aria-label="Suchen">${typeof SEARCH_IC !== 'undefined' ? SEARCH_IC : '⌕'}</button></form>
     <div class="mpres" id="mpRes" hidden></div>
-    <div class="mphist" id="mpHist" hidden></div>
     <div class="mpmapwrap"><div id="mpMap" class="mpmap"></div><span class="mppin" aria-hidden="true">${typeof PIN_IC !== 'undefined' ? PIN_IC : ''}</span></div>
     <p class="mpname sub2" id="mpName"></p>
+    <div class="mphist" id="mpHist" hidden></div>
     <div class="modalfoot"><button class="closex" id="mpNo" aria-label="Abbrechen">${ART.x}</button><button class="okbtn" id="mpOk" aria-label="Ort übernehmen">${ART.check}</button></div>
   </div>`;
   document.body.appendChild(ov);
   const close = () => ov.remove();
   const pick0 = onPick; onPick = p => { rememberPlace(p); pick0(p); };
   ov.querySelector('#mpNo').addEventListener('click', close);
-  // Über der Karte: die zuletzt eingetragenen Orte (höchstens 5), antippen übernimmt den Ort direkt
+  // v301: wieder unter der Karte, senkrecht zum Scrollen; Reihenfolge der Auswahl (v300): die zuletzt eingetragenen Orte (höchstens 5), antippen übernimmt den Ort direkt
   recentPlaces(8).then(list => {
     const box = ov.querySelector('#mpHist'); if (!list.length || !box) return;
     box.hidden = false;
-    box.innerHTML = list.map((p, i) => `<button type="button" class="mpitem" data-h="${i}">${typeof PIN_IC !== 'undefined' ? PIN_IC : ''}<span>${U.esc(p.name)}</span></button>`).join('');
+    box.innerHTML = `<div class="qlabel">Zuletzt eingetragen</div>` + list.map((p, i) => `<button type="button" class="mpitem" data-h="${i}"><span>${U.esc(p.name)}</span>${p.when ? `<span class="sub2">${U.esc(U.fmtDate(p.when.slice(0, 10)))}</span>` : ''}</button>`).join('');
     box.querySelectorAll('[data-h]').forEach(b => b.addEventListener('click', () => { const p = list[+b.dataset.h]; try { window.__mpMap?.remove(); } catch (_) {} close(); onPick({ lat: p.lat, lng: p.lng, name: p.name, cc: p.cc || null }); }));
   });
   try { await loadMapLibre(); } catch (e) { ov.querySelector('#mpName').textContent = e.message; return; }
