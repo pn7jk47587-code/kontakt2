@@ -49,8 +49,7 @@ const MAP_IC = {
   heat: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" opacity=".35"/><circle cx="12" cy="12" r="5.2" opacity=".65"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/></svg>',
   route: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="6" r="2.2"/><path d="M7.5 17c4-1 2.5-5.5 6-6.5 1.6-.5 2.8-1.6 3.4-3"/></svg>',
   fit: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
-  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>'
+  time: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
 };
 const monthLabel = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('de-DE', { month: 'short', year: 'numeric' }).replace('.', ''); };
 
@@ -58,9 +57,9 @@ async function viewMap() {
   setHeader('Karte');
   document.body.classList.add('mapmode');
   view.innerHTML = `<div class="mapwrap"><div id="photoMap" class="photomap"></div>
-    <div class="mapctl"><button type="button" id="mHeat" aria-label="Wärmebild" aria-pressed="false">${MAP_IC.heat}</button><button type="button" id="mRoute" aria-label="Weg einer Rolle">${MAP_IC.route}</button><button type="button" id="mFit" aria-label="Alle Fotos zeigen">${MAP_IC.fit}</button></div>
+    <div class="mapctl"><button type="button" id="mHeat" aria-label="Wärmebild" aria-pressed="false">${MAP_IC.heat}</button><button type="button" id="mRoute" aria-label="Weg einer Rolle">${MAP_IC.route}</button><button type="button" id="mClock" aria-label="Zeitleiste" aria-pressed="false">${MAP_IC.time}</button><button type="button" id="mFit" aria-label="Alle Fotos zeigen">${MAP_IC.fit}</button></div>
     <div class="maproll" id="mRoll" hidden></div>
-    <div class="maptime" id="mTime" hidden><button type="button" id="mPlay" aria-label="Abspielen">${MAP_IC.play}</button><input type="range" id="mT" min="0" max="0" step="1" aria-label="Zeitleiste"><span id="mTl"></span></div>
+    <div class="maptime" id="mTime" hidden><input type="range" id="mT" min="0" max="0" step="1" aria-label="Zeitleiste"><span id="mTl"></span></div>
   </div>`;
   const mlReady = loadMapLibre().then(() => null, e => e);   // Kartenbibliothek lädt parallel zu den Fotodaten
   const pts = await mapPhotos();
@@ -73,19 +72,20 @@ async function viewMap() {
   const el = view.querySelector('#photoMap'); if (!el) return;
   // Zustand: Wärmebild bleibt dauerhaft, Zeitpunkt und Rolle nur für den Rückweg aus Raster und Foto
   let heat = false; try { heat = localStorage.getItem('kb-map-heat') === '1'; } catch (_) {}
-  let st = { upto: null, roll: null }, cam = null;
+  let st = { upto: null, roll: null, clock: false }, cam = null;
   try { if (sessionStorage.getItem('kb-from-map') === '1') { cam = JSON.parse(sessionStorage.getItem('kb-map-cam') || 'null'); st = JSON.parse(sessionStorage.getItem('kb-map-st') || 'null') || st; } } catch (_) {}
   if (st.roll && !pts.some(p => p.f.rollId === st.roll)) st.roll = null;
   if (st.upto != null && st.upto >= months.length) st.upto = null;
   const saveSt = () => { try { sessionStorage.setItem('kb-map-st', JSON.stringify(st)); } catch (_) {} };
-  const visible = () => pts.filter(p => (!st.roll || p.f.rollId === st.roll) && (st.upto == null || !p.day || p.day.slice(0, 7) <= months[st.upto]));
+  const inTime = p => st.upto == null || !p.day || p.day.slice(0, 7) <= months[st.upto];
+  const base = () => pts.filter(p => !st.roll || p.f.rollId === st.roll);
+  const visible = () => base().filter(inTime);
   let map;
   try {
     map = new maplibregl.Map({ container: el, style: MAP_STYLE, center: [10.4, 51.2], zoom: 4.5, pitch: 0, maxPitch: 70, attributionControl: { compact: true } });
     window.__photoMap = map;
   } catch (e) { wrap.insertAdjacentHTML('beforeend', '<p class="mapempty">Karte konnte nicht geladen werden</p>'); return; }
-  let playing = null;
-  const stop = () => { if (!document.body.contains(el)) { clearInterval(playing); try { map.remove(); } catch (_) {} window.removeEventListener('hashchange', later); } };
+  const stop = () => { if (!document.body.contains(el)) { try { map.remove(); } catch (_) {} window.removeEventListener('hashchange', later); } };
   const later = () => setTimeout(stop, 0);
   window.addEventListener('hashchange', later);
   map.on('moveend', () => { try { const c = map.getCenter(); sessionStorage.setItem('kb-map-cam', JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), p: map.getPitch(), b: map.getBearing() })); } catch (_) {} });
@@ -133,7 +133,7 @@ async function viewMap() {
     if (heat && map.getZoom() < 14 && map.getLayer('llheat')) return;
     const groups = [];
     const rp = routePts(), order = new Map(rp.map((p, i) => [p, i + 1]));
-    visible().forEach(p => {
+    base().forEach(p => {
       const px = map.project([+p.f.placeLng, +p.f.placeLat]);
       const g = groups.find(g => Math.abs(g.px.x - px.x) < 44 && Math.abs(g.px.y - px.y) < 44);
       if (g) g.items.push(p); else groups.push({ px, ll: [+p.f.placeLng, +p.f.placeLat], items: [p] });
@@ -150,15 +150,26 @@ async function viewMap() {
       node.addEventListener('click', e => {
         e.stopPropagation();
         // v290: Ein Foto öffnet sich direkt, ein Stapel zeigt erst alle Fotos an diesem Ort als Raster
-        try { sessionStorage.setItem('kb-from-map', '1'); sessionStorage.setItem('kb-map-set', JSON.stringify(g.items.map(p => p.f.id))); } catch (_) {}
+        const its = g.items.filter(inTime);
+        try { sessionStorage.setItem('kb-from-map', '1'); sessionStorage.setItem('kb-map-set', JSON.stringify(its.map(p => p.f.id))); } catch (_) {}
         saveSt();
+        if (its.length === 1) { const f = its[0].f; location.hash = (f.imgId ? '#/foto/alle/' : '#/bild/') + f.id; return; }
         if (g.items.length === 1) location.hash = (first.f.imgId ? '#/foto/alle/' : '#/bild/') + first.f.id;
         else location.hash = '#/karte/ort';
       });
+      node._items = g.items;
       markers.push(new maplibregl.Marker({ element: node, anchor: 'bottom', offset: [0, -6] }).setLngLat(g.ll).addTo(map));
       node.setAttribute('aria-label', label);   // MapLibre setzt sonst „Map marker“
     });
   };
+  // v295: Zeitleiste ändert nur Sichtbarkeit und Zahl der vorhandenen Stapel, ohne sie neu zu bauen
+  const applyTime = () => {
+    markers.forEach(m => { const nd = m.getElement(), its = nd._items || [], n = its.filter(inTime).length;
+      nd.style.display = n ? '' : 'none'; const c = nd.querySelector('.mtn'); if (c) { c.textContent = n; c.style.display = n > 1 ? '' : 'none'; } });
+    if (map.getSource('llpts')) map.getSource('llpts').setData({ type: 'FeatureCollection', features: visible().map(p => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [+p.f.placeLng, +p.f.placeLat] } })) });
+  };
+  const draw0 = draw;
+  const drawAll = () => { draw0(); applyTime(); };
   // Bedienelemente
   const $ = id => wrap.querySelector('#' + id);
   const paintCtl = () => {
@@ -167,46 +178,50 @@ async function viewMap() {
     const r = st.roll && rolls.get(st.roll);
     $('mRoll').hidden = !r;
     if (r) $('mRoll').innerHTML = `<span>${U.esc(r.title || 'Rolle')}</span><span class="sub2">${routePts().length} Fotos</span><button type="button" id="mRollX" aria-label="Weg ausblenden">${ART.x}</button>`;
-    $('mRollX')?.addEventListener('click', () => { st.roll = null; saveSt(); paintCtl(); draw(); });
+    $('mRollX')?.addEventListener('click', () => { st.roll = null; saveSt(); paintCtl(); drawAll(); });
+    $('mClock').hidden = months.length < 2;
+    $('mClock').classList.toggle('on', !!st.clock); $('mClock').setAttribute('aria-pressed', String(!!st.clock));
     const tm = $('mTime');
-    tm.hidden = months.length < 2;
+    tm.hidden = months.length < 2 || !st.clock;
     if (!tm.hidden) {
       const t = $('mT'); t.max = String(months.length - 1); t.value = String(st.upto ?? months.length - 1);
       const k = st.upto ?? months.length - 1;
       $('mTl').textContent = `${st.upto == null ? 'Alle' : 'Bis ' + monthLabel(months[k])} · ${visible().length}`;
     }
   };
-  $('mHeat').addEventListener('click', () => { heat = !heat; try { localStorage.setItem('kb-map-heat', heat ? '1' : '0'); } catch (_) {} U.haptic && U.haptic(8); paintCtl(); draw(); });
+  $('mHeat').addEventListener('click', () => { heat = !heat; try { localStorage.setItem('kb-map-heat', heat ? '1' : '0'); } catch (_) {} U.haptic && U.haptic(8); paintCtl(); drawAll(); });
   $('mFit').addEventListener('click', () => fitTo(visible()));
-  $('mT').addEventListener('input', e => { const v = +e.target.value; st.upto = v >= months.length - 1 ? null : v; saveSt(); paintCtl(); draw(); });
-  $('mPlay').addEventListener('click', () => {
-    if (playing) { clearInterval(playing); playing = null; $('mPlay').innerHTML = MAP_IC.play; return; }
-    st.upto = 0; paintCtl(); draw(); $('mPlay').innerHTML = MAP_IC.pause;
-    playing = setInterval(() => {
-      if (st.upto == null || st.upto >= months.length - 2) { st.upto = null; clearInterval(playing); playing = null; $('mPlay').innerHTML = MAP_IC.play; }
-      else st.upto++;
-      saveSt(); paintCtl(); draw();
-    }, Math.max(260, Math.min(700, 9000 / months.length)));
+  $('mClock').addEventListener('click', () => { st.clock = !st.clock; if (!st.clock) st.upto = null; saveSt(); paintCtl(); applyTime(); });
+  // Ziehen auf der Leiste darf die Karte nicht verschieben
+  ['touchstart', 'touchmove', 'pointerdown', 'mousedown', 'wheel'].forEach(ev => $('mTime').addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+  let raf = 0;
+  $('mT').addEventListener('input', e => {
+    const v = +e.target.value; st.upto = v >= months.length - 1 ? null : v;
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; paintCtl(); applyTime(); });
   });
-  $('mRoute').addEventListener('click', () => {
+  $('mT').addEventListener('change', saveSt);
+  const stocks = await stocksMap();
+  $('mRoute').addEventListener('click', async () => {
     const counts = new Map(); pts.forEach(p => counts.set(p.f.rollId, (counts.get(p.f.rollId) || 0) + 1));
     const list = [...counts.entries()].filter(([id, n]) => n > 1 && rolls.get(id)).map(([id, n]) => ({ r: rolls.get(id), n })).sort((a, b) => String(b.r.loadedAt || '').localeCompare(String(a.r.loadedAt || '')));
     const ov = document.createElement('div'); ov.className = 'modalbg';
-    ov.innerHTML = `<div class="modal maprollpick" role="dialog" aria-modal="true" aria-label="Weg einer Rolle"><h3>Weg einer Rolle</h3>
-      ${list.length ? `<div class="list">${list.map(({ r, n }) => `<button type="button" class="item${st.roll === r.id ? ' on' : ''}" data-r="${r.id}"><span><b>${U.esc(r.title || 'Rolle')}</b><br><span class="sub2">${[r.loadedAt ? U.fmtDate(r.loadedAt) : '', n + ' Fotos mit Ort'].filter(Boolean).join(' · ')}</span></span><span class="chev">›</span></button>`).join('')}</div>` : '<p class="hint">Noch keine Rolle mit mehreren Orten.</p>'}
+    const rowsH = await Promise.all(list.map(async ({ r, n }) => `<button type="button" class="crow${st.roll === r.id ? ' on' : ''}" data-r="${r.id}"><span class="frowart">${await filmArt(stocks.get(r.stockId), 40)}</span><span class="frowmain"><span class="frowname">${U.esc(r.title || 'Rolle')}</span><span class="frowsub">${[r.loadedAt ? U.fmtDate(r.loadedAt) : '', n + ' Orte'].filter(Boolean).join(' · ')}</span></span></button>`));
+    ov.innerHTML = `<div class="modal maprollpick" role="dialog" aria-modal="true" aria-label="Weg einer Rolle">
+      <div class="flist">${rowsH.join('')}</div>
       <div class="modalfoot"><button class="closex" aria-label="Schließen">${ART.x}</button></div></div>`;
     document.body.appendChild(ov);
     const close = () => ov.remove();
     ov.addEventListener('click', e => {
       if (e.target === ov || e.target.closest('.closex')) return close();
       const b = e.target.closest('[data-r]'); if (!b) return;
-      st.roll = b.dataset.r; st.upto = null; saveSt(); close(); paintCtl(); draw(); fitTo(routePts());
+      st.roll = b.dataset.r; saveSt(); close(); paintCtl(); drawAll(); fitTo(routePts());
     });
   });
   paintCtl();
-  draw();
-  map.on('load', draw);
-  map.on('moveend', draw);
+  drawAll();
+  map.on('load', drawAll);
+  map.on('moveend', drawAll);
   map.on('error', ev => console.warn('Karte:', ev && ev.error && ev.error.message));
 }
 
@@ -316,13 +331,14 @@ async function viewMapPlace() {
     tod && ['Tageszeit', tod[0], `${tod[1]} von ${hrs.length} Fotos`],
     visits > 1 && ['Tage hier', String(visits), '']
   ].filter(Boolean);
-  if (tiles.length) html += `<div class="mpstats">${tiles.map(([k, v, s]) => `<div><span>${k}</span><b>${U.esc(v)}</b>${s ? `<small>${U.esc(s)}</small>` : ''}</div>`).join('')}</div>`;
+  // v295: Fotos zuerst, der Steckbrief klein darunter
+  const statsH = tiles.length ? `<dl class="mpstats">${tiles.map(([k, v, s]) => `<div><dt>${k}</dt><dd>${U.esc(v)}${s ? ` <small>${U.esc(s)}</small>` : ''}</dd></div>`).join('')}</dl>` : '';
   for (const rid of rollIds) {
     const r = rolls.get(rid), fs = all.filter(f => f.rollId === rid).sort((a, b) => (a.index || 0) - (b.index || 0));
     html += `<div class="rollsep">${[r?.title, U.stockLabel(d.stocks.get(r?.stockId)), camLabel(d.cams.get(r?.cameraId))].filter(Boolean).map(U.esc).join(' · ')}</div><div class="photogrid">`;
     html += fs.map(f => `<a href="${f.imgId ? '#/foto/alle/' : '#/bild/'}${f.id}" data-fid="${f.id}"${f.rate === 5 ? ' class="isfav"' : ''} aria-label="Bild ${frameLabel(f)}"><span class="apnum" aria-hidden="true">${frameLabel(f)}</span><img ${f.imgId ? `data-iid="${f.imgId}"` : ''} alt="" draggable="false">${f.rate === 5 ? '<span class="favdot" aria-label="Favorit"></span>' : ''}</a>`).join('');
     html += '</div>';
   }
-  view.innerHTML = html;
+  view.innerHTML = html + statsH;
   U.lazyImgs(view);
 }

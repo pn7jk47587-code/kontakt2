@@ -1138,3 +1138,6 @@ Was ein Knopf tut, muss das Symbol zeigen. Keine ausgeschriebenen Handlungen auf
 
 ## v294: Seidenraupe zählt nur echte Patronen
 Das Abzeichen zählt selbst gespulte Patronen aus dem Bulk Loader, die noch im Kühlschrank liegen, plus Rollen, die aus solchen Patronen eingelegt wurden (`roll.fromBulk`, für Rollen vor v284 `selfSpooled`). Gelöschte Patronen (Probe, verklickt) und geschenkte gespulte Patronen zählen nicht. Das Abzeichen folgt dem Vorrat wie die Besitz-Abzeichen: Sinkt die Zahl, fällt die Stufe weg. Der alte Zähler `bulkstats` wird dafür nicht mehr verwendet.
+
+## v295: Karte ruhiger
+Zeitleiste ohne Abspielknopf und nur nach Tippen auf die Uhr rechts (Knopfspalte). Beim Ziehen werden die Stapel nicht mehr neu gebaut, nur ein- und ausgeblendet und neu gezählt (`applyTime`), das Wärmebild bekommt die neuen Punkte, gebündelt pro Bildschirmbild. Berührungen auf der Leiste verschieben die Karte nicht mehr. Ein Stapel öffnet nur die Fotos, die im gewählten Zeitraum liegen. Rollenauswahl als App-übliche Liste mit Filmbild, Name, Datum und Zahl der Orte. Im Ortsraster stehen die Fotos oben, der Steckbrief klein darunter.
