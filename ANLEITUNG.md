@@ -1117,3 +1117,6 @@ Freigestellte Schachtelfotos für Kodak Kodacolor 100 und 200 (img/kodak-kodacol
 
 ## v288: Zurück aus einem Kartenfoto führt zur Karte
 Öffnet man auf der Karte ein Foto, merkt sich die App das (sessionStorage `kb-from-map`). Der Zurück-Pfeil führt dann zur Karte statt zu „Alle Fotos“, auch nach Wischen zu anderen Fotos. Der Merker verfällt, sobald man eine andere Ansicht als Foto oder Karte öffnet.
+
+## v289: Kartenvorschauen laden wieder
+Seit v271 blieben die Vorschauen auf der Karte grau. Ursache: Das Nachladen startete, bevor der Marker im Dokument hing, und übersprang ihn deshalb als „nicht mehr sichtbar“. Das Nachladen startet jetzt einen Takt später. Zusätzlich zeigt ein Stapel ein Foto mit Bild, wenn eines dabei ist, statt eines Frames ohne Bild, der nur den Ort der Rolle trägt.

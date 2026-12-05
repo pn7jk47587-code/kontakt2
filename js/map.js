@@ -40,7 +40,8 @@ function mapThumbLoad(p, node) {
       }).catch(() => {}).finally(() => { _mapBusy--; pump(); });
     }
   };
-  pump();
+  // v289: erst nach dem Einhängen des Markers starten. Vorher war der Knoten noch nicht im Dokument, wurde als „weg“ übersprungen und die Vorschau nie geladen.
+  setTimeout(pump, 0);
 }
 
 async function viewMap() {
@@ -88,7 +89,8 @@ async function viewMap() {
       if (g) g.items.push(p); else groups.push({ px, ll: [+p.f.placeLng, +p.f.placeLat], items: [p] });
     });
     groups.forEach(g => {
-      const first = g.items[0];
+      // v289: Stapel zeigen ein Foto mit Bild, falls eines dabei ist. Vorher war oft ein Frame ohne Bild (Ort von der Rolle) vorne und der Stapel blieb grau.
+      const first = g.items.find(p => p.iid) || g.items[0];
       const node = document.createElement('button');
       node.type = 'button'; node.className = 'mapthumb';
       node.setAttribute('aria-label', (first.f.place || 'Foto') + (g.items.length > 1 ? `, ${g.items.length} Fotos` : ''));
