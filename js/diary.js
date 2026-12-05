@@ -11,9 +11,9 @@ const DIARY_BACK = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden=
 const diaryKey = stockId => 'diary:' + stockId;
 async function getDiary(stockId) { return (await DB.get('meta', diaryKey(stockId))) || { id: diaryKey(stockId), stockId, notes: '', photos: [] }; }
 async function allDiaries() { return (await DB.all('meta')).filter(m => String(m.id).startsWith('diary:')); }
-const diaryHas = d => !!(d && ((d.notes || '').trim() || (d.photos || []).length || d.rate != null));
+const diaryHas = d => !!(d && ((d.notes || '').trim() || (d.photos || []).length || d.rate != null || (d.dev || []).length || Object.keys(d.cr || {}).length || Object.values(d.cn || {}).some(x => (x || '').trim())));
 // v220: Kurzzeile unter dem Filmnamen, mit Bewertung auf der Lichtpunkte-Skala
-const diarySub = d => { const n = (d.photos || []).length; return [d.rate != null ? fmtRate(d.rate) : '', n ? `${n} ${n === 1 ? 'Foto' : 'Fotos'}` : '', (d.notes || '').trim() ? 'mit Notizen' : ''].filter(Boolean).join(' · '); };
+const diarySub = d => { const n = (d.photos || []).length; return [d.rate != null ? fmtRate(d.rate) : '', n ? `${n} ${n === 1 ? 'Foto' : 'Fotos'}` : '', ...(d.dev || []).map(devTitle), (d.notes || '').trim() ? 'mit Notizen' : ''].filter(Boolean).join(' · '); };
 
 // Zurück geht jetzt über den Pfeil oben links in der Kopfzeile
 function diaryBackBtn() {}
@@ -30,99 +30,121 @@ async function viewDiaryList() {
       <span><b>${U.esc(U.stockLabel(st) || 'Unbekannter Film')}</b><br><span class="sub2">${diarySub(d)}</span></span><span class="chev">›</span></a>`;
   }));
   view.innerHTML = `
-    <p class="hint pad">Halte fest, wie sich ein Film bei dir verhält: Notizen und Beispielfotos nach Lichtsituation. Liegt der Film in der Kamera, siehst du das im Reiter „Rolle“.</p>
-    <button type="button" class="newfilm small" id="diaryNew"><span class="plusbox">+</span><span><b>Film zum Tagebuch hinzufügen</b><span class="sub2"></span></span></button>
-    ${rows.length ? `<div class="list">${rows.join('')}</div>` : '<p class="hint pad">Noch keine Einträge.</p>'}`;
+    <button type="button" class="newfilm small plusonly" id="diaryNew" aria-label="Film zum Tagebuch hinzufügen"><span class="plusbox">+</span></button>
+    ${rows.length ? `<div class="list">${rows.join('')}</div>` : ''}`;
   view.querySelector('#diaryNew').addEventListener('click', () => openStockPicker(id => { location.hash = '#/tagebuch/' + id; }));
   diaryBackBtn('#/profil', 'Zurück zum Profil');
 }
 
-/* Ein Film: Notizen und Fotos nach Lichtsituation */
+/* Ein Film auf einer Seite (v293): oben Gesamteindruck und Notizen, darunter die Lichtsituationen bei regulärer Entwicklung
+   mit eigener Bewertung, Fotos und Notiz, unten aufklappbare Einträge für Push, Pull und Selbst entwickelt.
+   Daten: rate, notes, photos [{imgId, tag, ref}], cr {tag: Bewertung}, cn {tag: Notiz}, on [aktivierte leere Tags],
+   dev [{id, kind, stops, note, photos [imgId], at}] */
+const DEV_KIND = { push: 'Push', pull: 'Pull', self: 'Selbst entwickelt' };
+const devTitle = e => DEV_KIND[e.kind] + (e.kind === 'self' ? '' : ' ' + (e.kind === 'push' ? '+' : '−') + (e.stops || 1));
 async function viewDiary(stockId) {
   const stock = await DB.get('stocks', stockId);
   if (!stock) { location.replace('#/tagebuch'); return; }
   const d = await getDiary(stockId);
-  d.photos = d.photos || [];
+  d.photos = d.photos || []; d.cr = d.cr || {}; d.cn = d.cn || {}; d.on = d.on || []; d.dev = d.dev || [];
   if (d.photos.some(p => p.tag === 'innen')) { d.photos.forEach(p => { if (p.tag === 'innen') p.tag = 'kunst'; }); await DB.put('meta', d); }
   setHeader(U.stockLabel(stock), { action: diaryHas(d) ? `<button class="trashbtn" id="dDel" aria-label="Tagebucheintrag löschen" title="Tagebucheintrag löschen">${TRASH_BTN('').match(/<svg[\s\S]*<\/svg>/)[0]}</button>` : '' });
   const save = () => DB.put('meta', d);
-  // Ganzen Eintrag löschen (Notizen und Fotos), mit Rückgängig
   document.getElementById('dDel')?.addEventListener('click', async () => {
     const before = JSON.parse(JSON.stringify(d));
     await DB.del('meta', d.id); location.hash = '#/tagebuch';
     U.undo('Tagebucheintrag gelöscht', async () => { await DB.put('meta', before); location.hash = '#/tagebuch/' + stockId; }, async () => { for (const p of before.photos || []) if (!p.ref) await deleteImage(p.imgId); });
   });
   const thumbs = {};
-  for (const p of d.photos) thumbs[p.imgId] = await U.imgUrl(p.imgId, true);
+  const allIds = [...d.photos.map(p => p.imgId), ...d.dev.flatMap(e => e.photos || [])];
+  for (const id of allIds) if (!(id in thumbs)) thumbs[id] = await U.imgUrl(id, true);
   const gone = d.photos.filter(p => p.ref && !thumbs[p.imgId]);
   if (gone.length) { d.photos = d.photos.filter(p => !gone.includes(p)); await save(); }
-  const card = ([k, label]) => {
-    const ps = d.photos.filter(p => p.tag === k);
-    return `<section class="card diarytag" data-tag="${k}">
-      <div class="dthead"><h3>${label}</h3><button type="button" class="fridgeplus dtadd" data-add="${k}" aria-label="Foto auswählen: ${label}">+</button></div>
-      ${ps.length ? `<div class="dtgrid">${ps.map(p => `<span class="dtph"><img src="${thumbs[p.imgId] || ''}" alt="" data-img="${p.imgId}"><button type="button" class="dtdel" data-del="${p.imgId}" aria-label="Foto entfernen">×</button></span>`).join('')}</div>` : '<p class="hint dtempty">Noch kein Foto.</p>'}
+  d.dev.forEach(e => { e.photos = (e.photos || []).filter(id => thumbs[id]); });
+  const strip = (ids, key) => `<div class="dstrip">${ids.map(id => `<span class="dtph"><img src="${thumbs[id] || ''}" alt="" data-img="${id}"><button type="button" class="dtdel" data-del="${id}" data-from="${key}" aria-label="Foto entfernen">×</button></span>`).join('')}<button type="button" class="daddph" data-add="${key}" aria-label="Fotos auswählen">+</button></div>`;
+  const used = k => d.photos.some(p => p.tag === k) || d.cr[k] != null || (d.cn[k] || '').trim() || d.on.includes(k);
+  const cats = [DIARY_SKIN, ...DIARY_TAGS];
+  const catCard = ([k, label]) => `<section class="card dcat" data-tag="${k}">
+      <div class="dthead"><h3>${label}</h3></div>
+      ${rateHtml(d.cr[k] ?? null, 'cr_' + k)}
+      ${strip(d.photos.filter(p => p.tag === k).map(p => p.imgId), 'tag:' + k)}
+      <label class="dnote"><span>Notiz</span><textarea rows="1" data-cn="${k}">${U.esc(d.cn[k] || '')}</textarea></label>
     </section>`;
-  };
-  // v228: eigener Rahmen je Aufruf. Vorher hingen die Tipp-Handler am bleibenden #view und schrieben beim Wechsel
-  // zu einem anderen Film dessen Notizen und Fotos zusätzlich in den zuvor geöffneten Eintrag.
+  const devCard = e => `<details class="card ddev" data-dev="${e.id}"${e.open ? ' open' : ''}>
+      <summary><span class="ddevtag ${e.kind}">${devTitle(e)}</span><span class="ddevsum">${U.esc((e.note || '').split('\n')[0])}</span>${e.photos.length ? `<span class="sub2">${e.photos.length} ${e.photos.length === 1 ? 'Foto' : 'Fotos'}</span>` : ''}<span class="foldchev" aria-hidden="true"></span></summary>
+      <div class="ddevbody"><div class="seggroup ddevkind">${Object.entries(DEV_KIND).map(([k, l]) => `<button type="button" class="seg${e.kind === k ? ' on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>
+      ${e.kind === 'self' ? '' : `<div class="dstops ${e.kind}" role="radiogroup" aria-label="Stops">${[1, 2, 3].map(s => `<button type="button" class="${(e.stops || 1) >= s ? 'on' : ''}" data-stops="${s}" role="radio" aria-checked="${(e.stops || 1) === s}" aria-label="${s} Stops"><i style="--s:${s}"></i><span>${e.kind === 'push' ? '+' : '−'}${s}</span></button>`).join('')}</div>`}
+      <label class="dnote"><span>Notiz</span><textarea rows="2" data-dn="${e.id}">${U.esc(e.note || '')}</textarea></label>
+      ${strip(e.photos, 'dev:' + e.id)}
+      <button type="button" class="ddevdel" data-devdel="${e.id}" aria-label="Eintrag löschen">${TRASH_BTN('').match(/<svg[\s\S]*<\/svg>/)[0]}</button></div>
+    </details>`;
   view.innerHTML = `<div class="diarypage">
     <div class="diaryhead"><span class="stockart">${await filmArt(stock, 56)}</span><div><b>${U.esc(U.stockLabel(stock))}</b><br><span class="sub2">ISO ${U.esc(stock.isoLabel || stock.boxIso || '?')}</span></div></div>
-    ${card(DIARY_SKIN)}
-    <div class="card"><div class="titlefld raterow"><span>Bewertung</span>${rateHtml(d.rate ?? null, 'dRate')}</div>
-      <label class="fld"><span>Deine Erfahrungen</span><textarea id="dNotes" rows="5">${U.esc(d.notes || '')}</textarea></label></div>
-    <p class="hint pad">Wähle für jede Lichtsituation Fotos aus deinen Rollen mit diesem Film.</p>
-    <div class="diarytags">${DIARY_TAGS.map(card).join('')}</div></div>`;
+    <div class="card"><div class="titlefld raterow"><span>Gesamteindruck</span>${rateHtml(d.rate ?? null, 'dRate')}</div>
+      <label class="fld"><span>Deine Erfahrungen</span><textarea id="dNotes" rows="4">${U.esc(d.notes || '')}</textarea></label></div>
+    <h2 class="dsec">Reguläre Entwicklung</h2>
+    ${cats.filter(c => used(c[0])).map(catCard).join('')}
+    <div class="dchips">${cats.filter(c => !used(c[0])).map(([k, l]) => `<button type="button" class="dchip" data-on="${k}">+ ${l}</button>`).join('')}</div>
+    <h2 class="dsec">Besondere Entwicklung</h2>
+    ${d.dev.map(devCard).join('')}
+    <div class="dchips"><button type="button" class="dchip" data-new="push">+ Push</button><button type="button" class="dchip" data-new="pull">+ Pull</button><button type="button" class="dchip" data-new="self">+ Selbst entwickelt</button></div>
+  </div>`;
   const page = view.querySelector('.diarypage');
+  const keepY = async () => { const y = window.scrollY; await save(); await route(); window.scrollTo(0, y); };
   let tmr = null;
-  wireRate(page, 'dRate', () => d.rate ?? null, async v => { if (v == null) delete d.rate; else d.rate = v; d.notes = view.querySelector('#dNotes').value; await save(); });
-  view.querySelector('#dNotes').addEventListener('input', e => { d.notes = e.target.value; clearTimeout(tmr); tmr = setTimeout(save, 400); });
+  const later = () => { clearTimeout(tmr); tmr = setTimeout(save, 400); };
+  wireRate(page, 'dRate', () => d.rate ?? null, async v => { if (v == null) delete d.rate; else d.rate = v; await save(); });
+  cats.forEach(([k]) => wireRate(page, 'cr_' + k, () => d.cr[k] ?? null, async v => { if (v == null) delete d.cr[k]; else d.cr[k] = v; await save(); }));
+  page.querySelector('#dNotes').addEventListener('input', e => { d.notes = e.target.value; later(); });
+  page.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.cn) { d.cn[t.dataset.cn] = t.value; later(); }
+    if (t.dataset.dn) { const en = d.dev.find(x => x.id === t.dataset.dn); if (en) { en.note = t.value; t.closest('details').querySelector('.ddevsum').textContent = t.value.split('\n')[0]; later(); } }
+    if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  });
+  page.querySelectorAll('textarea').forEach(t => { if (t.value) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } });
+  page.addEventListener('toggle', e => { const dv = e.target.closest?.('[data-dev]'); if (!dv) return; const en = d.dev.find(x => x.id === dv.dataset.dev); if (en) { en.open = dv.open; save(); } }, true);
   page.addEventListener('click', async e => {
-    const add = e.target.closest('[data-add]');
-    if (add) {
-      const tag = add.dataset.add;
-      clearTimeout(tmr); d.notes = view.querySelector('#dNotes').value;
-      openDiaryPicker(stockId, d.photos.filter(p => p.tag === tag).map(p => p.imgId), async ids => {
-        // v222: nur verknüpfen, kein zweites Bild. Abgewählte verknüpfte Fotos fallen aus dieser Lichtsituation heraus.
-        d.photos = d.photos.filter(p => p.tag !== tag || !p.ref || ids.includes(p.imgId));
-        const have = new Set(d.photos.filter(p => p.tag === tag).map(p => p.imgId));
-        ids.filter(id => !have.has(id)).forEach(id => d.photos.push({ imgId: id, tag, ref: true, at: new Date().toISOString() }));
-        await save(); route();
+    const t = e.target.closest('button, img[data-img]'); if (!t) return;
+    if (t.dataset.on) { d.on.push(t.dataset.on); return keepY(); }
+    if (t.dataset.new) { d.dev.push({ id: U.uid(), kind: t.dataset.new, stops: 1, note: '', photos: [], open: true, at: new Date().toISOString() }); U.haptic && U.haptic(10); return keepY(); }
+    const en = d.dev.find(x => x.id === t.closest('[data-dev]')?.dataset.dev);
+    if (t.dataset.kind && en) { en.kind = t.dataset.kind; en.stops = en.stops || 1; return keepY(); }
+    if (t.dataset.stops && en) { en.stops = +t.dataset.stops; U.haptic && U.haptic(8); return keepY(); }
+    if (t.dataset.devdel) {
+      const before = JSON.parse(JSON.stringify(d.dev));
+      d.dev = d.dev.filter(x => x.id !== t.dataset.devdel); await keepY();
+      U.undo('Eintrag gelöscht', async () => { d.dev = before; await keepY(); });
+      return;
+    }
+    if (t.dataset.add) {
+      const [kind, key] = t.dataset.add.split(':');
+      clearTimeout(tmr);
+      const cur = kind === 'tag' ? d.photos.filter(p => p.tag === key).map(p => p.imgId) : (d.dev.find(x => x.id === key)?.photos || []);
+      openDiaryPicker(stockId, cur, async ids => {
+        if (kind === 'tag') {
+          // v222: nur verknüpfen, kein zweites Bild. Abgewählte verknüpfte Fotos fallen aus dieser Lichtsituation heraus.
+          d.photos = d.photos.filter(p => p.tag !== key || !p.ref || ids.includes(p.imgId));
+          const have = new Set(d.photos.filter(p => p.tag === key).map(p => p.imgId));
+          ids.filter(id => !have.has(id)).forEach(id => d.photos.push({ imgId: id, tag: key, ref: true, at: new Date().toISOString() }));
+        } else { const x = d.dev.find(x => x.id === key); if (x) x.photos = ids; }
+        await keepY();
       });
       return;
     }
-    const del = e.target.closest('[data-del]');
-    if (del) {
-      const before = [...d.photos], id = del.dataset.del;
-      d.photos = d.photos.filter(p => p.imgId !== id); await save(); route();
-      const ref = before.find(p => p.imgId === id)?.ref;
-      U.undo('Foto entfernt', async () => { d.photos = before; await save(); route(); }, () => { if (!ref) return deleteImage(id); });
+    if (t.dataset.del) {
+      const [kind, key] = t.dataset.from.split(':'), id = t.dataset.del;
+      const before = JSON.parse(JSON.stringify({ p: d.photos, v: d.dev }));
+      let own = false;
+      if (kind === 'tag') { own = d.photos.some(p => p.tag === key && p.imgId === id && !p.ref); d.photos = d.photos.filter(p => !(p.tag === key && p.imgId === id)); }
+      else { const x = d.dev.find(x => x.id === key); if (x) x.photos = x.photos.filter(i => i !== id); }
+      await keepY();
+      U.undo('Foto entfernt', async () => { d.photos = before.p; d.dev = before.v; await keepY(); }, () => { if (own) return deleteImage(id); });
       return;
     }
-    const img = e.target.closest('img[data-img]');
-    if (img) zoom(await U.imgUrl(img.dataset.img) || img.src);
+    if (t.dataset.img) zoom(await U.imgUrl(t.dataset.img) || t.src);
   });
-  // v291: Wischen nach rechts zum nächsten Tagebucheintrag, nach links zurück. Reihenfolge wie in der Übersicht.
-  const stocks = new Map((await DB.all('stocks')).map(s => [s.id, s]));
-  const order = (await allDiaries()).filter(x => diaryHas(x) || x.stockId === stockId).sort((a, b) => U.stockLabel(stocks.get(a.stockId)).localeCompare(U.stockLabel(stocks.get(b.stockId)))).map(x => x.stockId);
-  const at = order.indexOf(stockId), next = order[at + 1], prev = at > 0 ? order[at - 1] : null;
-  let sx = null, sy = 0, dx = 0;
-  page.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('textarea, input, .rate, .dtgrid')) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; }, { passive: true });
-  page.addEventListener('touchmove', e => {
-    if (sx == null) return;
-    dx = e.touches[0].clientX - sx; const dy = e.touches[0].clientY - sy;
-    if (Math.abs(dy) > Math.abs(dx)) { if (Math.abs(dy) > 12) { sx = null; page.style.transform = ''; } return; }
-    const ok = dx > 0 ? next : prev;
-    page.style.transform = `translateX(${ok ? dx * 0.6 : dx * 0.15}px)`;
-  }, { passive: true });
-  page.addEventListener('touchend', () => {
-    if (sx == null) return; sx = null;
-    const to = dx > 70 ? next : dx < -70 ? prev : null;
-    if (!to) { page.style.transition = 'transform .2s'; page.style.transform = ''; return; }
-    page.style.transition = 'transform .18s, opacity .18s'; page.style.transform = `translateX(${dx > 0 ? 100 : -100}%)`; page.style.opacity = '0';
-    U.haptic && U.haptic(8);
-    setTimeout(() => location.replace('#/tagebuch/' + to), 170);
-  });
-  if (order.length > 1) page.insertAdjacentHTML('beforeend', `<p class="diarypos">${at + 1} von ${order.length}</p>`);
+  // v293: kein Wischen zwischen Filmen mehr (v291 entfernt)
   diaryBackBtn('#/profil', 'Zurück zum Profil');
 }
 
@@ -162,8 +184,7 @@ async function diaryFoldHtml() {
         <span class="foldchev" aria-hidden="true"></span>
       </div>
       <div class="foldbody">
-        <p class="hint" style="margin:0 2px 10px">Wie verhält sich ein Film bei dir? Notizen und Beispielfotos nach Lichtsituation.</p>
-        <div class="flist">${rows.length ? rows.join('') : '<p class="hint">Lege mit dem Plus den ersten Film an.</p>'}</div>
+        <div class="flist">${rows.join('')}</div>
       </div>
     </section>`;
 }

@@ -3045,9 +3045,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* v290: Raster eines Kartenstapels */
 .mpsub { margin: 4px 12px 0; font-size: 13px; color: var(--muted); }
 
-/* v291: Position im Filmtagebuch */
-.diarypos { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0 4px; }
-.diarypage { touch-action: pan-y; }
 
 /* v292: Karte mit Wärmebild, Zeitleiste, Weg einer Rolle; Steckbrief im Ortsraster */
 .mapctl { position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
@@ -3072,3 +3069,40 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .mpstats span { font-size: 11px; color: var(--muted); }
 .mpstats b { font-size: 15px; line-height: 1.25; }
 .mpstats small { font-size: 11px; color: var(--muted); }
+
+/* v293: Filmtagebuch auf einer Seite */
+.diarypage { padding-bottom: 110px; }
+.dsec { font-size: 13px; font-weight: 700; color: var(--muted); margin: 22px 20px 4px; letter-spacing: .01em; }
+.dcat { margin: 10px 16px; }
+.dcat .dthead h3 { font-size: 16px; }
+.dcat .ratewrap { margin: 4px 0 2px; }
+.dstrip { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; padding-bottom: 2px; scrollbar-width: none; }
+.dstrip .dtph { flex: 0 0 76px; height: 76px; }
+.dstrip img { width: 76px; height: 76px; object-fit: cover; border-radius: 10px; display: block; cursor: zoom-in; }
+.daddph { flex: 0 0 76px; height: 76px; border-radius: 10px; border: 1.5px dashed var(--line); background: none; color: var(--muted); font-size: 24px; cursor: pointer; }
+.dnote { display: block; margin-top: 10px; }
+.dnote > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+.dnote textarea { width: 100%; min-height: 40px; resize: none; overflow: hidden; }
+.dchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 16px 4px; }
+.dchip { min-height: 38px; padding: 0 14px; border-radius: 19px; border: 1px dashed var(--line); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.ddev { margin: 10px 16px; padding: 0; }
+.ddev > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 14px; cursor: pointer; min-height: 52px; }
+.ddev > summary::-webkit-details-marker { display: none; }
+.ddev[open] > summary { padding-bottom: 6px; }
+.ddevbody { padding: 0 14px 14px; }
+.ddevtag { flex: none; font-size: 13px; font-weight: 700; border-radius: 9px; padding: 4px 9px; background: rgba(255,179,107,.18); color: #ffcf9f; }
+.ddevtag.pull { background: rgba(143,168,255,.18); color: #b8c8ff; }
+.ddevtag.self { background: rgba(255,255,255,.1); color: var(--text); }
+.ddevsum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
+.ddev .foldchev { flex: none; }
+.ddev[open] .foldchev { transform: rotate(225deg) translate(-2px, -2px); }
+.ddevkind { display: flex; margin-top: 4px; }
+.ddevkind .seg { flex: 1; font-size: 13px; }
+.dstops { display: flex; margin-top: 10px; }
+.dstops button { flex: 1; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: none; border: 0; color: var(--muted); font: 700 13px/1 inherit; cursor: pointer; }
+.dstops i { display: block; width: calc(10px + var(--s) * 5px); height: calc(10px + var(--s) * 5px); border-radius: 50%; background: rgba(255,255,255,.13); transition: background .15s; }
+.dstops.push .on i { background: #ffb36b; } .dstops.pull .on i { background: #8fa8ff; }
+.dstops .on span { color: var(--text); }
+.ddevdel { display: grid; place-items: center; width: 44px; height: 44px; margin: 10px 0 0 auto; border-radius: 50%; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--muted); cursor: pointer; }
+.ddevdel svg { width: 20px; height: 20px; }
+.newfilm.plusonly { justify-content: center; }

@@ -1129,3 +1129,9 @@ Ein Stapel auf der Karte öffnet `#/karte/ort`: alle Fotos des Stapels als Raste
 
 ## v292: Karte mit Wärmebild, Zeitleiste, Weg einer Rolle und Steckbrief
 Rechts oben drei Knöpfe: Wärmebild (bleibt gespeichert, Vorschaubilder erscheinen erst ab Straßenzoom), Weg einer Rolle (Liste der Rollen mit mindestens zwei Orten, Linie in Aufnahmereihenfolge, Nummern an den Fotos, Leiste oben mit Name und ×), Alle zeigen. Unten die Zeitleiste über alle Monate mit Fotos: Schieber zeigt alle Fotos bis zum gewählten Monat, Abspielknopf lässt sie Monat für Monat erscheinen. Fotos ohne Datum sind immer sichtbar. Zeitpunkt und gewählte Rolle bleiben beim Weg ins Raster und zurück erhalten. Im Raster eines Stapels steht ein Steckbrief: häufigster Film, Kamera, Schnitt der Bewertungen, Favoriten, Tageszeit (nur Fotos mit echter Uhrzeit) und Zahl der Tage.
+
+## v293: Filmtagebuch auf einer Seite
+Oben Gesamteindruck und Notizen. Darunter „Reguläre Entwicklung“: jede Lichtsituation als ganze Karte mit eigener Bewertung (`cr`), Fotoreihe mit Plus und Notiz (`cn`). Leere Situationen stehen als Chips („+ Nacht“) darunter und werden mit einem Tipp zur Karte (`on`). Unten „Besondere Entwicklung“: aufklappbare Einträge (`dev`) für Push, Pull und Selbst entwickelt, jeweils mit Stops als Lichtpunkte (1 bis 3), Notiz, Fotos und Papierkorb. Neue Einträge über die Chips „+ Push“, „+ Pull“, „+ Selbst entwickelt“. Wischen zwischen Filmen (v291) ist wieder entfernt. Übersicht: nur ein Plus, keine Erklärtexte.
+
+## Gestaltungsregel für die ganze App
+Was ein Knopf tut, muss das Symbol zeigen. Keine ausgeschriebenen Handlungen auf Knöpfen („Film zum Tagebuch hinzufügen“ wird „+“), keine Erklärsätze, keine Hinweistexte über Listen. Minimalistisch, wenig zu lesen, intuitiv. Beschriftungen nur, wo ein Name nötig ist (z. B. Kategorie „Nacht“). Für Screenreader gehört der Text ins aria-label.
