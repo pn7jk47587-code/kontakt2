@@ -1120,3 +1120,6 @@ Freigestellte Schachtelfotos für Kodak Kodacolor 100 und 200 (img/kodak-kodacol
 
 ## v289: Kartenvorschauen laden wieder
 Seit v271 blieben die Vorschauen auf der Karte grau. Ursache: Das Nachladen startete, bevor der Marker im Dokument hing, und übersprang ihn deshalb als „nicht mehr sichtbar“. Das Nachladen startet jetzt einen Takt später. Zusätzlich zeigt ein Stapel ein Foto mit Bild, wenn eines dabei ist, statt eines Frames ohne Bild, der nur den Ort der Rolle trägt.
+
+## v290: Kartenstapel öffnen ein Raster
+Ein Stapel auf der Karte öffnet `#/karte/ort`: alle Fotos des Stapels als Raster, nach Rolle gruppiert, oben Ort, Anzahl, Rollen und Zeitraum. Ein einzelnes Foto öffnet sich direkt. In der Fotoansicht bleibt das Wischen innerhalb des Stapels. Zurück: Foto → Raster → Karte. Die Karte steht nach dem Zurückkehren wieder an derselben Stelle und im selben Zoom (`kb-map-cam`), statt neu auf den Fotoschwerpunkt zu springen. Vorher zoomte ein Tippen auf einen Stapel um drei Stufen hinein.

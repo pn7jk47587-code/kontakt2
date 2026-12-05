@@ -2324,7 +2324,7 @@ async function photoMeta(box, f, d) {
 async function viewPhoto(albumId, frameId) {
   const d = await albumData(albumId);
   if (!d) { location.replace('#/'); return; }
-  if (albumId === 'alle') { arrangeAllPhotos(d); if (AP_ITEM && d.frames.some(x => x.id === frameId && apMatch(d, x, AP_ITEM))) d.frames = d.frames.filter(x => apMatch(d, x, AP_ITEM)); }
+  if (albumId === 'alle') { arrangeAllPhotos(d); if (typeof mapSet === 'function' && fromMap()) { const ms = mapSet(); if (ms.has(frameId) && ms.size > 1) d.frames = d.frames.filter(x => ms.has(x.id)); } else if (AP_ITEM && d.frames.some(x => x.id === frameId && apMatch(d, x, AP_ITEM))) d.frames = d.frames.filter(x => apMatch(d, x, AP_ITEM)); }
   const i = d.frames.findIndex(f => f.id === frameId);
   if (i < 0) { location.replace('#/album/' + albumId); return; }
   const f = d.frames[i];

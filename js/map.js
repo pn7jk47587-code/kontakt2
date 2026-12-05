@@ -66,7 +66,12 @@ async function viewMap() {
   // Auf die Fotos zoomen, leicht gekippt, damit nah herangezoomt die Gebäude in 3D erscheinen
   // v243: Start dort, wo die meisten Fotos liegen. Gesucht wird das Foto mit den meisten Nachbarn im Umkreis von 8 km,
   // gezeigt werden dieses Foto und seine Nachbarn. Ausreißer in anderen Städten oder Ländern bleiben außerhalb.
-  if (pts.length) {
+  // v290: Zurück aus Raster oder Foto: Karte steht wieder dort, wo man sie verlassen hat
+  let cam = null;
+  try { if (sessionStorage.getItem('kb-from-map') === '1') cam = JSON.parse(sessionStorage.getItem('kb-map-cam') || 'null'); } catch (_) {}
+  map.on('moveend', () => { try { const c = map.getCenter(); sessionStorage.setItem('kb-map-cam', JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), p: map.getPitch(), b: map.getBearing() })); } catch (_) {} });
+  if (cam) map.jumpTo({ center: cam.c, zoom: cam.z, pitch: cam.p, bearing: cam.b });
+  else if (pts.length) {
     const ll = pts.map(p => [+p.f.placeLat, +p.f.placeLng]);
     const R = 8, km = (a, b) => { const dy = (a[0] - b[0]) * 111.2, dx = (a[1] - b[1]) * 111.2 * Math.cos((a[0] + b[0]) * Math.PI / 360); return Math.hypot(dx, dy); };
     // bei sehr vielen Fotos nur eine Stichprobe als Mittelpunkte prüfen
@@ -99,10 +104,10 @@ async function viewMap() {
       if (!first.url && first.iid) mapThumbLoad(first, node);
       node.addEventListener('click', e => {
         e.stopPropagation();
-        const lngs = g.items.map(p => +p.f.placeLng), lats = g.items.map(p => +p.f.placeLat);
-        const same = Math.max(...lngs) - Math.min(...lngs) < 1e-4 && Math.max(...lats) - Math.min(...lats) < 1e-4;
-        if (g.items.length === 1 || same || map.getZoom() >= 17.5) { try { sessionStorage.setItem('kb-from-map', '1'); } catch (_) {} location.hash = (first.f.imgId ? '#/foto/alle/' : '#/bild/') + first.f.id; }
-        else map.easeTo({ center: [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2], zoom: Math.min(18, map.getZoom() + 3) });
+        // v290: Ein Foto öffnet sich direkt, ein Stapel zeigt erst alle Fotos an diesem Ort als Raster
+        try { sessionStorage.setItem('kb-from-map', '1'); sessionStorage.setItem('kb-map-set', JSON.stringify(g.items.map(p => p.f.id))); } catch (_) {}
+        if (g.items.length === 1) location.hash = (first.f.imgId ? '#/foto/alle/' : '#/bild/') + first.f.id;
+        else location.hash = '#/karte/ort';
       });
       const label = node.getAttribute('aria-label');
       markers.push(new maplibregl.Marker({ element: node, anchor: 'bottom', offset: [0, -6] }).setLngLat(g.ll).addTo(map));
@@ -182,4 +187,34 @@ async function openMapPicker(start, onPick, opts = {}) {
     close();
     onPick({ lat: c.lat, lng: c.lng, name: name || null, cc: cc || null, zoom: map.getZoom ? undefined : undefined });
   });
+}
+
+/* v290: Alle Fotos eines Kartenstapels als Raster, gruppiert nach Rolle. Antippen öffnet das Foto, Wischen bleibt in diesem Stapel. */
+function mapSet() { try { return new Set(JSON.parse(sessionStorage.getItem('kb-map-set') || '[]')); } catch (_) { return new Set(); } }
+async function viewMapPlace() {
+  const ids = mapSet();
+  if (!ids.size) { location.replace('#/karte'); return; }
+  const d = await albumData('alle');
+  const all = (await DB.all('frames')).filter(f => ids.has(f.id));
+  if (!all.length) { location.replace('#/karte'); return; }
+  const rolls = d.rolls;
+  // Ortsname: der häufigste eingetragene Name, sonst der Ort der Rolle
+  const names = new Map();
+  all.forEach(f => { const n = f.place || rolls.get(f.rollId)?.place; if (n) names.set(n, (names.get(n) || 0) + 1); });
+  const top = [...names.entries()].sort((a, b) => b[1] - a[1]);
+  const title = top.length ? (top.length === 2 ? top[0][0] + ', ' + top[1][0] : top[0][0] + (top.length > 2 ? ` und ${top.length - 1} weitere` : '')) : 'Fotos hier';
+  const day = f => String(f.date || rolls.get(f.rollId)?.loadedAt || '').slice(0, 10);
+  const days = all.map(day).filter(Boolean).sort();
+  const span = days.length ? (days[0] === days[days.length - 1] ? U.fmtDate(days[0]) : U.fmtDate(days[0]) + ' bis ' + U.fmtDate(days[days.length - 1])) : '';
+  const rollIds = [...new Set(all.map(f => f.rollId))].sort((a, b) => String(rolls.get(b)?.loadedAt || '').localeCompare(String(rolls.get(a)?.loadedAt || '')));
+  setHeader(title);
+  let html = `<p class="mpsub">${all.length} ${all.length === 1 ? 'Foto' : 'Fotos'}${rollIds.length > 1 ? ` · ${rollIds.length} Rollen` : ''}${span ? ' · ' + U.esc(span) : ''}</p>`;
+  for (const rid of rollIds) {
+    const r = rolls.get(rid), fs = all.filter(f => f.rollId === rid).sort((a, b) => (a.index || 0) - (b.index || 0));
+    html += `<div class="rollsep">${[r?.title, U.stockLabel(d.stocks.get(r?.stockId)), camLabel(d.cams.get(r?.cameraId))].filter(Boolean).map(U.esc).join(' · ')}</div><div class="photogrid">`;
+    html += fs.map(f => `<a href="${f.imgId ? '#/foto/alle/' : '#/bild/'}${f.id}" data-fid="${f.id}"${f.rate === 5 ? ' class="isfav"' : ''} aria-label="Bild ${frameLabel(f)}"><span class="apnum" aria-hidden="true">${frameLabel(f)}</span><img ${f.imgId ? `data-iid="${f.imgId}"` : ''} alt="" draggable="false">${f.rate === 5 ? '<span class="favdot" aria-label="Favorit"></span>' : ''}</a>`).join('');
+    html += '</div>';
+  }
+  view.innerHTML = html;
+  U.lazyImgs(view);
 }

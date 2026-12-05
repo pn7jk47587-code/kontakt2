@@ -3041,3 +3041,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .frgrid .frspool > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* v285: fünf Formatknöpfe im Kühlschrank-Dialog (mit „Gespult“) */
 #frFmt { gap: 10px; }
+
+/* v290: Raster eines Kartenstapels */
+.mpsub { margin: 4px 12px 0; font-size: 13px; color: var(--muted); }

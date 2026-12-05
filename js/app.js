@@ -222,7 +222,7 @@ function setHeader(title, { action = '', soft = false } = {}) {
   const tabOf = h === '#/' || h === '#' || h === '' ? 'rollen' : h.startsWith('#/alle-fotos') ? 'fotos' : h.startsWith('#/karte') ? 'karte' : h === '#/profil' ? 'profil' : '';
   // v257: auch in der Bildansicht einer Rolle bleibt die Leiste unten sichtbar (Reiter Rollen), oben bleibt der Zurück-Pfeil
   const inRoll = /^#\/rolle\/(?!neu)[^/?]+$/.test(h);
-  const top = !!tabOf || h.startsWith('#/willkommen');
+  const top = (!!tabOf && h !== '#/karte/ort') || h.startsWith('#/willkommen');   // v290: Raster eines Kartenstapels hat den Zurück-Pfeil, Leiste bleibt
   document.getElementById('homeBtn').hidden = true;
   backBtn.hidden = !has || top;
   const bar = document.getElementById('tabBar');
@@ -319,6 +319,8 @@ function restoreAnchor() {
   requestAnimationFrame(go); setTimeout(go, 260);
 }
 const fromMap = () => { try { return sessionStorage.getItem('kb-from-map') === '1'; } catch (_) { return false; } };
+// v290: vom Foto zurück ins Raster, wenn es aus einem Stapel kam, sonst zur Karte
+const mapBack = () => { try { return JSON.parse(sessionStorage.getItem('kb-map-set') || '[]').length > 1 ? '#/karte/ort' : '#/karte'; } catch (_) { return '#/karte'; } };
 async function goUp() {
   const modals = document.querySelectorAll('.modalbg');
   if (modals.length) { modals[modals.length - 1].remove(); return; }
@@ -326,7 +328,8 @@ async function goUp() {
   if (sheet) { sheet.click(); return; }
   const parts = (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
   if (parts[0] === 'album' && parts[2] === 'buch') { location.hash = '#/album/' + parts[1]; return; }
-  if ((parts[0] === 'foto' || parts[0] === 'bild') && fromMap()) { goHash('#/karte'); return; }
+  if ((parts[0] === 'foto' || parts[0] === 'bild') && fromMap()) { goHash(mapBack()); return; }
+  if (parts[0] === 'karte' && parts[1] === 'ort') { goHash('#/karte'); return; }
   if (parts[0] === 'foto' && !document.querySelector('.modalbg')) { goHash(parts[1] === 'alle' ? '#/alle-fotos' : '#/album/' + parts[1]); return; }
   // Aus den Einstellungen geöffnete Seite: zurück in die Einstellungen
   try {
@@ -342,7 +345,8 @@ function parentHash(hash = location.hash) {
   const parts = (hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
   if (!parts.length) return null;
   if (parts[0] === 'album' && parts[2] === 'buch') return '#/album/' + parts[1];
-  if ((parts[0] === 'foto' || parts[0] === 'bild') && fromMap()) return '#/karte';
+  if ((parts[0] === 'foto' || parts[0] === 'bild') && fromMap()) return mapBack();
+  if (parts[0] === 'karte' && parts[1] === 'ort') return '#/karte';
   if (parts[0] === 'foto') return parts[1] === 'alle' ? '#/alle-fotos' : '#/album/' + parts[1];
   return { rolle: '#/', album: '#/', film: '#/filme', filme: '#/profil', rechner: '#/profil', mehr: '#/profil', kameras: '#/profil', 'alle-fotos': '#/profil', karte: '#/profil', tagebuch: parts[1] ? '#/tagebuch' : '#/profil', profil: '#/', schrank: '#/profil', archiv: '#/alle-fotos', analytics: '#/profil', kamera: '#/schrank/kameras', objektiv: '#/schrank/objektive' }[parts[0]] || '#/';
 }
@@ -503,7 +507,7 @@ async function routeView() {
       case 'album': return parts[2] === 'buch' ? await viewAlbumBook(parts[1]) : await viewAlbum(parts[1]);
       case 'foto': return await viewPhoto(parts[1], parts[2]);
       case 'alle-fotos': return await viewAllPhotos();
-      case 'karte': return await viewMap();
+      case 'karte': return parts[1] === 'ort' ? await viewMapPlace() : await viewMap();
       case 'archiv': return await viewArchive();
       case 'analytics': return await viewAnalytics();
       case 'wannwo': return await viewWhenWhere(parts[1]);
