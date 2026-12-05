@@ -1144,3 +1144,6 @@ Zeitleiste ohne Abspielknopf und nur nach Tippen auf die Uhr rechts (Knopfspalte
 
 ## v296: Fotos ordnen sich nach Datum
 Wird bei Fotos einer Rolle ein Tag eingetragen (einzeln in der Fotoansicht oder für mehrere im Album), ordnet die App die Fotos mit Datum chronologisch (`autoChrono`). Fotos ohne Datum bleiben an ihrem Platz, getauscht werden nur die Plätze mit Datum, mit allen Angaben wie beim Verschieben von Hand. Gleicher Tag ohne Uhrzeit behält die bisherige Reihenfolge. Nach einer Änderung in der Fotoansicht geschieht das erst beim Zurückkehren ins Album oder zu „Alle Fotos“, damit das gezeigte Foto nicht wechselt. Von Hand sortierte Reihenfolgen bleiben, bis wieder ein Datum geändert wird.
+
+## v297: Kein „Jetzt“-Knopf mehr neben der Uhrzeit
+In der Fotoansicht lag neben dem Uhrzeitfeld ein Uhr-Knopf, der Tag und Uhrzeit auf jetzt setzte. Er wurde für das Uhrzeitfeld gehalten und überschrieb einen gerade gewählten Tag mit heute. Der Knopf ist entfernt, Tag und Uhrzeit stellt man nur noch über die beiden Felder ein. Das Feld „Infos“ heißt nur noch so (Gestaltungsregel).

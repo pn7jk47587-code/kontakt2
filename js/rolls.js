@@ -2346,8 +2346,8 @@ async function viewPhoto(albumId, frameId) {
         <div class="titlefld raterow"><span>Bewertung</span>${rateHtml(f.rate ?? null, 'phRate')}</div>
         <div class="titlefld peoplerow"><span>Personen</span><div class="pprow"><span class="ppchips" id="phPeople">${await peopleChips(f.people)}</span><button type="button" class="roundic" id="phPeopleBtn" aria-label="Personen benennen">${PERSON_IC}</button></div></div>
         ${placeFieldHtml('phPlace', f.place, 'titlefld', f)}
-        <div class="titlefld phtime"><span>Aufgenommen</span><div class="placefld1"><label class="timeedit2 phday"><span id="phDayTxt"></span><input type="date" id="phDay" aria-label="Aufnahmetag"></label><label class="timeedit2 phclock"><span id="phClockTxt"></span><input type="time" id="phClock" aria-label="Uhrzeit"></label><button type="button" class="placepin" id="phTimeNow" aria-label="Jetzige Uhrzeit eintragen">${CLOCK_IC}</button></div></div>
-        <label class="titlefld infofld"><span>Infos · nur für dich, erscheinen nicht im Fotoalbum</span><textarea id="phInfo" rows="2">${U.esc(f.info || '')}</textarea></label>
+        <div class="titlefld phtime"><span>Aufgenommen</span><div class="placefld1"><label class="timeedit2 phday"><span id="phDayTxt"></span><input type="date" id="phDay" aria-label="Aufnahmetag"></label><label class="timeedit2 phclock"><span id="phClockTxt"></span><input type="time" id="phClock" aria-label="Uhrzeit"></label></div></div>
+        <label class="titlefld infofld"><span>Infos</span><textarea id="phInfo" rows="2">${U.esc(f.info || '')}</textarea></label>
         <div class="phfilters" id="phFilters"></div>
         ${text ? `<p class="phototext">${U.esc(text)}</p>` : ''}
         ${ln.spec ? `<p class="photospec">${U.esc(ln.spec)}</p>` : ''}
@@ -2382,7 +2382,7 @@ async function viewPhoto(albumId, frameId) {
   showPhTime();
   view.querySelector('#phDay').addEventListener('change', e => savePhTime(e.target.value, phTimeOf()));
   view.querySelector('#phClock').addEventListener('change', e => savePhTime(phDayOf() || String((d.rolls?.get?.(f.rollId) || d.roll)?.loadedAt || '').slice(0, 10) || nowLocal().slice(0, 10), e.target.value));
-  view.querySelector('#phTimeNow').addEventListener('click', () => { const n = nowLocal(); savePhTime(n.slice(0, 10), n.slice(11, 16)); });
+  // v297: Uhr-Knopf „jetzt“ entfernt. Er lag direkt neben der Uhrzeit, wurde dafür gehalten und setzte den Tag auf heute.
   // Alle Angaben (Objektiv, Blende, Zeit, Blitz, Filter, Doppelbelichtung …) in der Bildansicht bearbeiten, danach zurück hierher
   view.querySelector('#phEdit').addEventListener('click', async () => { await saveTitle(); try { sessionStorage.setItem('kb-frame-return', location.hash); } catch (_) {} location.hash = '#/bild/' + f.id; });
   const drawMeta = () => photoMeta(view.querySelector('#phMeta'), f, d);
