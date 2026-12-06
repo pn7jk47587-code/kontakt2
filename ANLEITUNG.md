@@ -1171,3 +1171,6 @@ Im Album erscheint im Modus „Reihenfolge ändern“ unten rechts ein Haken, de
 
 ## v305: Jetzt-Knopf in der Frames-Ansicht zurück
 Bei Rollen in der Kamera steht der Uhr-Knopf („jetzt“) im Bildeintrag wieder dauerhaft neben Tag und Uhrzeit, auch wenn schon eine Zeit eingetragen ist. In fertigen Alben gibt es ihn nicht. Außerdem überdeckte das unsichtbare Uhrzeitfeld den Knopf (er war nicht antippbar), und der Tag wurde abgeschnitten. Das Feld für Tag, Uhrzeit und Knopf nimmt jetzt so viel Breite, wie es braucht, der Ort den Rest.
+
+## v306: Fotos ohne Zeit bleiben in durchlaufenen Rollen an ihrem Platz
+Für Rollen, die in der App eingelegt, fotografiert, entwickelt und gescannt wurden (nicht archiviert), ordnet die App nur noch Fotos mit Zeit untereinander chronologisch. Fotos ohne Zeit bleiben auf ihrem Platz. Archivierte Rollen ordnen weiter wie in v303 (mit Datum vorne, ohne hinten). Einmalig (`meta chronofix306`) wird in betroffenen Rollen die Reihenfolge der Scans nach Dateiname wiederhergestellt, wie beim Hochladen. Ausgenommen sind Rollen, die seit v304 von Hand sortiert wurden, und Rollen ohne Foto mit Zeit (die hatte v303 nicht verändert).

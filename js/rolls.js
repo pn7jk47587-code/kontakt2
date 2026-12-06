@@ -1945,6 +1945,7 @@ async function openPlaceChooser(onPick, opts = {}) {
 let ALBUM_PICK = false, ALBUM_PICKED = new Set();
 async function viewAlbum(id) {
   // v304: zuletzt Gewolltes gilt. Datum geändert: nach Datum ordnen und eine Handreihenfolge aufheben. Von Hand sortiert: so lassen.
+  await restoreScanOrder();
   { const r0 = await DB.get('rolls', id), forced = CHRONO_PENDING.delete(id);
     if (r0 && (r0.status || 'entwurf') !== 'entwurf' && !ALBUM_SORT && (forced || !r0.manualOrder)) { if (forced && r0.manualOrder) { delete r0.manualOrder; await DB.put('rolls', r0); } await autoChrono(id); } }
   const d = await albumData(id);
@@ -2648,25 +2649,55 @@ const PHOTOSORT_OFF = [];
 /* v296: Fotos mit Datum ordnen sich chronologisch. Nur die Plätze mit Datum werden untereinander getauscht,
    Fotos ohne Datum bleiben an ihrem Platz. Getauscht wird der Inhalt wie beim Verschieben von Hand (setupPhotoSort). */
 const CHRONO_PENDING = new Set();
-async function autoChrono(rollId, list) {
-  // v303: Fotos mit Datum chronologisch vorne, Fotos ohne Datum dahinter in ihrer bisherigen Reihenfolge
-  const FIXED = ['id', 'rollId', 'index', 'bonus'];
-  const fr = (list || (await DB.all('frames')).filter(f => f.rollId === rollId)).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
-  const dated = fr.filter(f => f.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const order = [...dated, ...fr.filter(f => !f.date)];
+// v306: Rollen, die den ganzen Weg durch die App gegangen sind (eingelegt, fotografiert, entwickelt, Scans hochgeladen):
+// Fotos ohne Zeit bleiben an ihrem Platz, nur Fotos mit Zeit ordnen sich untereinander. Archivierte Rollen wie v303.
+const fullProcess = r => r && !r.archived;
+async function writeOrder(fr, order) {
   if (order.every((f, i) => f === fr[i])) return false;
-  const content = order.map(f => Object.fromEntries(Object.entries(f).filter(([k]) => !FIXED.includes(k))));
+  const content = order.map(f => Object.fromEntries(Object.entries(f).filter(([k]) => !FRAME_FIXED.includes(k))));
   for (let i = 0; i < fr.length; i++) {
-    const keep = Object.fromEntries(FIXED.filter(k => k in fr[i]).map(k => [k, fr[i][k]]));
+    const keep = Object.fromEntries(FRAME_FIXED.filter(k => k in fr[i]).map(k => [k, fr[i][k]]));
     await DB.put('frames', { ...keep, ...content[i] });
   }
   return true;
 }
+async function autoChrono(rollId, list, roll) {
+  roll = roll || await DB.get('rolls', rollId);
+  const fr = (list || (await DB.all('frames')).filter(f => f.rollId === rollId)).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+  const byDate = (a, b) => String(a.date).localeCompare(String(b.date));
+  let order;
+  if (fullProcess(roll)) {
+    const dated = fr.filter(f => f.date).sort(byDate); let k = 0;
+    order = fr.map(f => f.date ? dated[k++] : f);
+  } else order = [...fr.filter(f => f.date).sort(byDate), ...fr.filter(f => !f.date)];
+  return writeOrder(fr, order);
+}
+// Einmalig: v303 hat in solchen Rollen Fotos ohne Zeit ans Ende geschoben. Reihenfolge der Scans (Dateiname) wiederherstellen.
+async function restoreScanOrder() {
+  if ((await DB.get('meta', 'chronofix306'))) return;
+  const rolls = new Map((await DB.all('rolls')).map(r => [r.id, r]));
+  const imgs = new Map((await DB.all('images')).map(i => [i.id, i.name || '']));
+  const by = new Map(); (await DB.all('frames')).forEach(f => { if (!by.has(f.rollId)) by.set(f.rollId, []); by.get(f.rollId).push(f); });
+  let n = 0;
+  for (const [id, list] of by) {
+    const r = rolls.get(id);
+    if (!r || !fullProcess(r) || r.manualOrder || (r.status || 'entwurf') === 'entwurf' || !list.some(f => f.date) || !list.some(f => !f.date)) continue;
+    const fr = list.slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+    const withImg = fr.filter(f => f.imgId && imgs.get(f.imgId));
+    if (withImg.length < 2) continue;
+    const sorted = withImg.slice().sort((a, b) => imgs.get(a.imgId).localeCompare(imgs.get(b.imgId), undefined, { numeric: true }));
+    const order = [...sorted, ...fr.filter(f => !withImg.includes(f))];
+    if (await writeOrder(fr, order)) n++;
+  }
+  await DB.put('meta', { id: 'chronofix306', at: new Date().toISOString(), rolls: n });
+}
 async function autoChronoAll() {
+  await restoreScanOrder();
+  const rollsAll = new Map((await DB.all('rolls')).map(r => [r.id, r]));
   // Rollen in der Kamera bleiben unberührt: dort entspricht die Bildnummer dem Bild auf dem Film
   const live = new Set((await DB.all('rolls')).filter(r => (r.status || 'entwurf') === 'entwurf' || r.manualOrder).map(r => r.id));
   const by = new Map(); (await DB.all('frames')).forEach(f => { if (!by.has(f.rollId)) by.set(f.rollId, []); by.get(f.rollId).push(f); });
-  for (const [id, list] of by) if (!live.has(id) && list.some(f => f.date)) await autoChrono(id, list);
+  for (const [id, list] of by) if (!live.has(id) && list.some(f => f.date)) await autoChrono(id, list, rollsAll.get(id));
 }
 async function flushChrono() { for (const id of [...CHRONO_PENDING]) { CHRONO_PENDING.delete(id); const r0 = await DB.get('rolls', id); if (!r0 || (r0.status || 'entwurf') === 'entwurf') continue; if (r0.manualOrder) { delete r0.manualOrder; await DB.put('rolls', r0); } await autoChrono(id); } }
 window.addEventListener('hashchange', () => { while (PHOTOSORT_OFF.length) PHOTOSORT_OFF.pop()(); });
