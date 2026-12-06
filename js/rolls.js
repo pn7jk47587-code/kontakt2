@@ -1946,8 +1946,8 @@ let ALBUM_PICK = false, ALBUM_PICKED = new Set();
 async function viewAlbum(id) {
   // v304: zuletzt Gewolltes gilt. Datum geändert: nach Datum ordnen und eine Handreihenfolge aufheben. Von Hand sortiert: so lassen.
   await restoreScanOrder();
-  { const r0 = await DB.get('rolls', id), forced = CHRONO_PENDING.delete(id);
-    if (r0 && (r0.status || 'entwurf') !== 'entwurf' && !ALBUM_SORT && (forced || !r0.manualOrder)) { if (forced && r0.manualOrder) { delete r0.manualOrder; await DB.put('rolls', r0); } await autoChrono(id); } }
+  try { const r0 = await DB.get('rolls', id), forced = CHRONO_PENDING.delete(id);
+    if (r0 && (r0.status || 'entwurf') !== 'entwurf' && !ALBUM_SORT && (forced || !r0.manualOrder)) { if (forced && r0.manualOrder) { delete r0.manualOrder; await DB.put('rolls', r0); } await autoChrono(id); } } catch (e) { console.warn('Sortierung', e); }
   const d = await albumData(id);
   if (!d) { location.replace('#/'); return; }
   // Kopfzeile nur mit Titel. Film, Kamera und Entwicklung erreicht man über die gut sichtbare Zeile unter dem Namen (vorher „Rolle“ klein oben rechts).
@@ -2674,15 +2674,21 @@ async function autoChrono(rollId, list, roll) {
 }
 // Einmalig: v303 hat in solchen Rollen Fotos ohne Zeit ans Ende geschoben. Reihenfolge der Scans (Dateiname) wiederherstellen.
 async function restoreScanOrder() {
+  try { await restoreScanOrder0(); } catch (e) { console.warn('Reihenfolge', e); try { await DB.put('meta', { id: 'chronofix306', at: new Date().toISOString(), error: String(e && e.message || e) }); } catch (_) {} }
+}
+async function restoreScanOrder0() {
   if ((await DB.get('meta', 'chronofix306'))) return;
   const rolls = new Map((await DB.all('rolls')).map(r => [r.id, r]));
-  const imgs = new Map((await DB.all('images')).map(i => [i.id, i.name || '']));
+  // v307: nicht DB.all('images'): das lädt alle Bilder in den Speicher, und Safari bricht mit „Internal error“ ab. Namen einzeln holen.
+  const imgs = new Map();
+  const nameOf = async id => { if (!imgs.has(id)) { const r = await DB.get('images', id); imgs.set(id, r?.name || ''); } return imgs.get(id); };
   const by = new Map(); (await DB.all('frames')).forEach(f => { if (!by.has(f.rollId)) by.set(f.rollId, []); by.get(f.rollId).push(f); });
   let n = 0;
   for (const [id, list] of by) {
     const r = rolls.get(id);
     if (!r || !fullProcess(r) || r.manualOrder || (r.status || 'entwurf') === 'entwurf' || !list.some(f => f.date) || !list.some(f => !f.date)) continue;
     const fr = list.slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+    for (const f of fr) if (f.imgId) await nameOf(f.imgId);
     const withImg = fr.filter(f => f.imgId && imgs.get(f.imgId));
     if (withImg.length < 2) continue;
     const sorted = withImg.slice().sort((a, b) => imgs.get(a.imgId).localeCompare(imgs.get(b.imgId), undefined, { numeric: true }));
@@ -2733,7 +2739,7 @@ function arrangeAllPhotos(d) {
 }
 
 async function viewAllPhotos() {
-  await flushChrono(); await autoChronoAll();
+  try { await flushChrono(); await autoChronoAll(); } catch (e) { console.warn('Sortierung', e); }
   // Archivieren oben rechts in der Kopfzeile, nur in dieser Ansicht
   setHeader('Alle Fotos');
   const d = await albumData('alle');

@@ -1174,3 +1174,6 @@ Bei Rollen in der Kamera steht der Uhr-Knopf („jetzt“) im Bildeintrag wieder
 
 ## v306: Fotos ohne Zeit bleiben in durchlaufenen Rollen an ihrem Platz
 Für Rollen, die in der App eingelegt, fotografiert, entwickelt und gescannt wurden (nicht archiviert), ordnet die App nur noch Fotos mit Zeit untereinander chronologisch. Fotos ohne Zeit bleiben auf ihrem Platz. Archivierte Rollen ordnen weiter wie in v303 (mit Datum vorne, ohne hinten). Einmalig (`meta chronofix306`) wird in betroffenen Rollen die Reihenfolge der Scans nach Dateiname wiederhergestellt, wie beim Hochladen. Ausgenommen sind Rollen, die seit v304 von Hand sortiert wurden, und Rollen ohne Foto mit Zeit (die hatte v303 nicht verändert).
+
+## v307: Alben ließen sich nicht öffnen („Internal error“)
+Die einmalige Wiederherstellung aus v306 las alle Bilder auf einmal aus der Datenbank (`DB.all('images')`, mit voller Bildgröße). Bei vielen Fotos bricht Safari das mit „Internal error“ ab, und das Album öffnete nicht. Jetzt werden nur die Dateinamen der betroffenen Rollen einzeln gelesen. Außerdem kann die Sortierung das Öffnen eines Albums oder von „Alle Fotos“ nicht mehr verhindern: Ein Fehler dort wird abgefangen, und die Wiederherstellung wird dann nicht wiederholt.
