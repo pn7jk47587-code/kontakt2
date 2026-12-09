@@ -93,7 +93,8 @@ async function viewRolls() {
   const allFrames = await DB.all('frames');
   const allFilters = await getFilters();
   const peopleAll = await getPeople();
-  rolls.sort((a, b) => (b.loadedAt || b.createdAt || '').localeCompare(a.loadedAt || a.createdAt || ''));
+  rollMinDates(allFrames);
+  rolls.sort((a, b) => rollWhen(b).localeCompare(rollWhen(a)));
   // v245: Startseite mit „Lichtblick“ oben, einem Foto des Tages aus den gut bewerteten Bildern (sonst den neuesten).
   // Es wechselt einmal am Tag. „Film einlegen“ steht klein unter dem Film in der Kamera, weil man es selten braucht.
   let html = '';
@@ -140,7 +141,7 @@ async function viewRolls() {
           <div class="strip">${thumbs.length ? thumbs.map(u => `<img src="${u}" alt="">`).join('') : `<div class="strip-art">${await filmArt(st, 44)}${cam ? await camArt(cam, 56) : ''}${rollIrFilters(r, fr, allFilters).map(f => `<span class="stripfilter" title="${U.esc(filterName(f))}">${filterArt(f, 34)}</span>`).join('')}</div>`}</div>
           <div class="rc-body">
             <div class="rc-title">${U.esc(r.title || U.stockLabel(st))}</div>
-            <div class="rc-sub">${U.esc(camLabel(cam) || r.camera || '')}${r.loadedAt ? ' · ' + U.fmtDate(r.loadedAt) : ''}</div>
+            <div class="rc-sub">${U.esc(camLabel(cam) || r.camera || '')}${(r.archived ? rollWhen(r) : r.loadedAt) ? ' · ' + U.fmtDate(r.archived ? rollWhen(r) : r.loadedAt) : ''}</div>
             ${devInfo}
             ${g === 'entwurf' ? (() => { const n = fr.filter(f => f.shot || f.imgId).length, tot = Math.max(r.exposures || fr.length || 36, n); return `<div class="rcprog" role="img" aria-label="${n} von ${tot} Bildern"><span class="rcbar"><i style="width:${Math.round(n / Math.max(1, tot) * 100)}%"></i></span><span class="rcn">${n}/${tot}</span></div>`; })() : ''}
           </div>
@@ -239,7 +240,7 @@ function setupLongPress(root, data) {
       ['Film', `${U.stockLabel(st)}${st?.boxIso ? ' · ISO ' + (r.ei || st.boxIso) : ''}`],
       ['Kamera', camLabel(cam) || r.camera || ''],
       ['Format', FORMAT_LABEL[r.format] || ''],
-      ['Eingelegt', r.loadedAt ? U.fmtDate(r.loadedAt) : ''],
+      r.archived ? ['Aufgenommen', r.shotFrom ? (r.shotTo && r.shotTo !== r.shotFrom ? `${U.fmtDate(r.shotFrom)} bis ${U.fmtDate(r.shotTo)}` : U.fmtDate(r.shotFrom)) : (rollWhen(r) && rollWhen(r) === ROLL_MIN?.get(r.id) ? 'ab ' + U.fmtDate(rollWhen(r)) : '')] : ['Eingelegt', r.loadedAt ? U.fmtDate(r.loadedAt) : ''],
       ['Bilder', (r.status || 'entwurf') === 'entwickelt' ? `${scans} Fotos` : `${used} von ${fr.length} notiert${r.bonus ? ' · mit Bonusbild' : ''}`],
       ['Entwicklung', r.dev?.sentAt && (r.status || 'entwurf') !== 'entwurf' ? `${r.dev.mode === 'selbst' ? 'selbst' : U.esc(r.dev.lab || 'Labor')} seit ${U.fmtDate(r.dev.sentAt)}${r.dev.scan ? ', mit Scan' : ''}` : ''],
       ['Kosten', cost ? euro(cost) : '']
@@ -1314,8 +1315,7 @@ function rollInfo(body, roll) {
     <label class="fld"><span>Kamera</span><select data-f="cameraId" id="camsel"></select></label>
     <label class="fld"><span>Festes Objektiv für alle Frames</span><select id="lenssel"></select></label>
     <div id="isoBox"></div>
-    ${field('Eingelegt am', 'loadedAt', { type: 'date' })}
-    ${field('Voll am', 'finishedAt', { type: 'date' })}
+    ${roll.archived ? `${field('Aufgenommen ab', 'shotFrom', { type: 'date' })}${field('Aufgenommen bis', 'shotTo', { type: 'date' })}` : `${field('Eingelegt am', 'loadedAt', { type: 'date' })}${field('Voll am', 'finishedAt', { type: 'date' })}`}
     <div class="fld"><span>Ort der Rolle (ungefähr)</span><button type="button" class="filmpickbtn" id="rollPlaceBtn"><span class="rpic" aria-hidden="true">${PIN_IC}</span><span class="filmpickname" id="rollPlaceName">${U.esc(roll.place || 'Stadt oder Gegend wählen')}</span>${roll.place ? '<span class="filmpickchg" id="rollPlaceClr" role="button" aria-label="Ort der Rolle entfernen">×</span>' : ''}</button></div>
     ${area('Notizen zur Rolle', 'notes', '', 4)}
     ${select('Status korrigieren', 'status', [['entwurf', 'In der Kamera'], ['belichtet', 'In Entwicklung'], ['entwickelt', 'Fotoalbum']])}
@@ -1883,8 +1883,9 @@ async function albumData(id) {
   const lenses = new Map((await DB.all('lenses')).map(l => [l.id, l]));
   let frames, title, roll = null;
   if (id === 'alle') {
-    const order = [...rolls.values()].sort((a, b) => (b.loadedAt || '').localeCompare(a.loadedAt || '')).map(r => r.id);
-    frames = (await DB.all('frames')).filter(f => f.imgId && rolls.has(f.rollId));
+    const allF = await DB.all('frames'); rollMinDates(allF);
+    const order = [...rolls.values()].sort((a, b) => rollWhen(b).localeCompare(rollWhen(a))).map(r => r.id);
+    frames = allF.filter(f => f.imgId && rolls.has(f.rollId));
     frames.sort((a, b) => order.indexOf(a.rollId) - order.indexOf(b.rollId) || a.index - b.index);
     title = 'Alle Fotos';
   } else {
@@ -2719,18 +2720,27 @@ function apMatch(d, f, item) {
   if (k === 'p') return effPlace(f, d.rolls.get(f.rollId)) === id;
   return true;
 }
+/* v308: Zeitpunkt einer Rolle zum Einordnen. Archivierte Rollen wurden nicht in der App eingelegt: dort zählt der angegebene
+   Aufnahmezeitraum, sonst das früheste Foto mit Datum, sonst die Entwicklung. Ohne jede Angabe stehen sie hinten. */
+let ROLL_MIN = null;
+function rollMinDates(frames) { const m = new Map(); for (const f of frames) if (f.date) { const d = String(f.date).slice(0, 10); if (!m.has(f.rollId) || d < m.get(f.rollId)) m.set(f.rollId, d); } return (ROLL_MIN = m); }
+function rollWhen(r) {
+  if (!r) return '';
+  if (r.archived) return r.shotFrom || ROLL_MIN?.get(r.id) || r.dev?.backAt || r.dev?.devDate || '';
+  return r.loadedAt || String(r.createdAt || '').slice(0, 10);
+}
 // Ort eines Bildes: eigener Ort, sonst der grobe Ort der Rolle
 const effPlace = (f, r) => f.place || r?.place || '';
 function arrangeAllPhotos(d) {
   let order = 'date';
   try { order = localStorage.getItem('kb-ap-order') || 'date'; } catch (_) {}
   const rollKey = {
-    date: r => r?.loadedAt || '', dateOld: r => r?.loadedAt || '',
+    date: r => rollWhen(r), dateOld: r => rollWhen(r) || '\uffff',
     film: r => U.stockLabel(d.stocks.get(r?.stockId)).toLowerCase(), name: r => (r?.title || '\uffff').toLowerCase(), cam: r => (camLabel(d.cams.get(r?.cameraId)) || r?.camera || '\uffff').toLowerCase()
   };
   const rollIds = [...new Set(d.frames.map(f => f.rollId))];
   const kf = rollKey[order] || rollKey.date;
-  rollIds.sort((a, b) => { const x = kf(d.rolls.get(a)), y = kf(d.rolls.get(b)); const c = x < y ? -1 : x > y ? 1 : 0; return order === 'date' ? -c || String(d.rolls.get(b)?.loadedAt || '').localeCompare(String(d.rolls.get(a)?.loadedAt || '')) : c; });
+  rollIds.sort((a, b) => { const x = kf(d.rolls.get(a)), y = kf(d.rolls.get(b)); const c = x < y ? -1 : x > y ? 1 : 0; return order === 'date' ? -c || String(rollWhen(d.rolls.get(b))).localeCompare(String(rollWhen(d.rolls.get(a)))) : c; });
   const rpos = new Map(rollIds.map((id, i) => [id, i]));
   d.frames.sort((a, b) => rpos.get(a.rollId) - rpos.get(b.rollId) || a.index - b.index);
   // Nach Bewertung: beste zuerst, unbewertete am Ende; innerhalb einer Stufe neueste Rolle zuerst
@@ -2948,9 +2958,10 @@ async function viewArchive() {
     if (ed.stockId === 'film-unbekannt') {
       if (!(await DB.get('stocks', ed.stockId))) await DB.put('stocks', { id: ed.stockId, maker: '', name: 'Unbekannter Film', type: 'farbneg', process: '', boxIso: '', formats: ['135', '120'], reciprocity: { model: 'unknown' }, builtin: false });
     }
+    // v308: kein Einlegetag erfinden (vorher: Entwicklungstag oder heute)
     const roll = {
       id: U.uid(), stockId: ed.stockId, cameraId: cam?.id || null, camera: camLabel(cam), format: ed.format, exposures: 0, bonus: false, ei: null,
-      loadedAt: from || dev || U.today(), finishedAt: to || null, title: $('arTitle').value.trim(), status: 'entwickelt', archived: true, shotFrom: from, shotTo: to,
+      loadedAt: from || null, finishedAt: to || null, title: $('arTitle').value.trim(), status: 'entwickelt', archived: true, shotFrom: from, shotTo: to,
       dev: ed.dev === 'selbst' ? { mode: 'selbst', devDate: dev } : { mode: 'labor', lab: lab?.name || null, labId: lab?.id || null, backAt: dev },
       createdAt: new Date().toISOString()
     };

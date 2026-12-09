@@ -1177,3 +1177,6 @@ Für Rollen, die in der App eingelegt, fotografiert, entwickelt und gescannt wur
 
 ## v307: Alben ließen sich nicht öffnen („Internal error“)
 Die einmalige Wiederherstellung aus v306 las alle Bilder auf einmal aus der Datenbank (`DB.all('images')`, mit voller Bildgröße). Bei vielen Fotos bricht Safari das mit „Internal error“ ab, und das Album öffnete nicht. Jetzt werden nur die Dateinamen der betroffenen Rollen einzeln gelesen. Außerdem kann die Sortierung das Öffnen eines Albums oder von „Alle Fotos“ nicht mehr verhindern: Ein Fehler dort wird abgefangen, und die Wiederherstellung wird dann nicht wiederholt.
+
+## v308: Archivierte Rollen nach Aufnahmezeit einordnen
+Archivierte Rollen bekommen keinen erfundenen Einlegetag mehr (vorher: Entwicklungstag oder der Tag des Archivierens). Sie werden auf der Startseite und in „Alle Fotos“ nach `rollWhen` eingeordnet: angegebener Aufnahmezeitraum, sonst das früheste Foto mit Datum, sonst die Entwicklung. Ohne jede Angabe stehen sie hinten. Das gilt auch für schon archivierte Rollen, deren gespeicherter Einlegetag wird dafür ignoriert. Beim langen Drücken steht statt „Eingelegt“ „Aufgenommen“ (Zeitraum, oder „ab“ dem frühesten Foto). Im Reiter „Rolle“ haben archivierte Rollen die Felder „Aufgenommen ab“ und „Aufgenommen bis“ statt „Eingelegt am“ und „Voll am“.
