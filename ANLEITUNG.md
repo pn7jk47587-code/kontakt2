@@ -1180,3 +1180,6 @@ Die einmalige Wiederherstellung aus v306 las alle Bilder auf einmal aus der Date
 
 ## v308: Archivierte Rollen nach Aufnahmezeit einordnen
 Archivierte Rollen bekommen keinen erfundenen Einlegetag mehr (vorher: Entwicklungstag oder der Tag des Archivierens). Sie werden auf der Startseite und in „Alle Fotos“ nach `rollWhen` eingeordnet: angegebener Aufnahmezeitraum, sonst das früheste Foto mit Datum, sonst die Entwicklung. Ohne jede Angabe stehen sie hinten. Das gilt auch für schon archivierte Rollen, deren gespeicherter Einlegetag wird dafür ignoriert. Beim langen Drücken steht statt „Eingelegt“ „Aufgenommen“ (Zeitraum, oder „ab“ dem frühesten Foto). Im Reiter „Rolle“ haben archivierte Rollen die Felder „Aufgenommen ab“ und „Aufgenommen bis“ statt „Eingelegt am“ und „Voll am“.
+
+## v309: Keine automatische Sortierung nach Datum mehr
+Die Sortierung aus v296, v303 und v306 ist abgeschaltet. Alben behalten die Reihenfolge des Hochladens, auch wenn Daten nachgetragen werden. Einmalig (`meta chronofix309`) stellt die App in allen Alben die Reihenfolge des Hochladens wieder her: nach Dateiname der Scans, bei gleichem Namen nach Zeitpunkt des Hinzufügens. Ausgenommen sind Rollen in der Kamera und Rollen, die seit v304 von Hand sortiert wurden. Von Hand sortieren geht weiter.

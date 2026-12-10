@@ -1946,9 +1946,7 @@ async function openPlaceChooser(onPick, opts = {}) {
 let ALBUM_PICK = false, ALBUM_PICKED = new Set();
 async function viewAlbum(id) {
   // v304: zuletzt Gewolltes gilt. Datum geändert: nach Datum ordnen und eine Handreihenfolge aufheben. Von Hand sortiert: so lassen.
-  await restoreScanOrder();
-  try { const r0 = await DB.get('rolls', id), forced = CHRONO_PENDING.delete(id);
-    if (r0 && (r0.status || 'entwurf') !== 'entwurf' && !ALBUM_SORT && (forced || !r0.manualOrder)) { if (forced && r0.manualOrder) { delete r0.manualOrder; await DB.put('rolls', r0); } await autoChrono(id); } } catch (e) { console.warn('Sortierung', e); }
+  await restoreUploadOrder();   // v309: keine automatische Sortierung nach Datum mehr
   const d = await albumData(id);
   if (!d) { location.replace('#/'); return; }
   // Kopfzeile nur mit Titel. Film, Kamera und Entwicklung erreicht man über die gut sichtbare Zeile unter dem Namen (vorher „Rolle“ klein oben rechts).
@@ -2698,6 +2696,30 @@ async function restoreScanOrder0() {
   }
   await DB.put('meta', { id: 'chronofix306', at: new Date().toISOString(), rolls: n });
 }
+// v309: Sortieren nach Datum ist abgeschaltet (Wunsch: Reihenfolge des Hochladens behalten, auch wenn Daten nachgetragen werden).
+// Einmalig wird in allen Alben die Reihenfolge des Hochladens (Dateiname, sonst Zeitpunkt des Hinzufügens) wiederhergestellt.
+// Ausgenommen: Rollen in der Kamera und Rollen, die von Hand sortiert wurden (manualOrder).
+async function restoreUploadOrder() {
+  try {
+    if (await DB.get('meta', 'chronofix309')) return;
+    const rolls = new Map((await DB.all('rolls')).map(r => [r.id, r]));
+    const by = new Map(); (await DB.all('frames')).forEach(f => { if (!by.has(f.rollId)) by.set(f.rollId, []); by.get(f.rollId).push(f); });
+    let n = 0;
+    for (const [id, list] of by) {
+      const r = rolls.get(id);
+      if (!r || (r.status || 'entwurf') === 'entwurf' || r.manualOrder) continue;
+      const fr = list.slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+      const withImg = fr.filter(f => f.imgId);
+      if (withImg.length < 2) continue;
+      const key = new Map();
+      for (const f of withImg) { const im = await DB.get('images', f.imgId); key.set(f, [im?.name || '', im?.addedAt || '']); }
+      if (withImg.every(f => !key.get(f)[0] && !key.get(f)[1])) continue;
+      const sorted = withImg.slice().sort((a, b) => key.get(a)[0].localeCompare(key.get(b)[0], undefined, { numeric: true }) || key.get(a)[1].localeCompare(key.get(b)[1]));
+      if (await writeOrder(fr, [...sorted, ...fr.filter(f => !f.imgId)])) n++;
+    }
+    await DB.put('meta', { id: 'chronofix309', at: new Date().toISOString(), rolls: n });
+  } catch (e) { console.warn('Reihenfolge', e); try { await DB.put('meta', { id: 'chronofix309', at: new Date().toISOString(), error: String(e && e.message || e) }); } catch (_) {} }
+}
 async function autoChronoAll() {
   await restoreScanOrder();
   const rollsAll = new Map((await DB.all('rolls')).map(r => [r.id, r]));
@@ -2749,7 +2771,7 @@ function arrangeAllPhotos(d) {
 }
 
 async function viewAllPhotos() {
-  try { await flushChrono(); await autoChronoAll(); } catch (e) { console.warn('Sortierung', e); }
+  await restoreUploadOrder();
   // Archivieren oben rechts in der Kopfzeile, nur in dieser Ansicht
   setHeader('Alle Fotos');
   const d = await albumData('alle');
