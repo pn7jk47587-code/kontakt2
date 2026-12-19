@@ -1192,3 +1192,5 @@ Freigestellte Fotos (Patrone und Schachtel, bei Pan 400 nur die Schachtel). Pan 
 
 ## v312: Produktfotos Fomapan 100, Fujifilm 200, Lucky C200 (135 und 120), Lucky C400
 Fomapan 100 ersetzt das bisherige Foto. Lucky C200 hat für Mittelformat ein eigenes Schachtelfoto (`SEED_IMG_120`). `filmArt` nimmt als drittes Argument jetzt auch das Format ('bulk' oder '120'); Kühlschrank und Rollenkarten geben es mit.
+
+## v313: Produktfoto Kodak Ektar 100
