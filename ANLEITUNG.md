@@ -1189,3 +1189,6 @@ Nach dem Haken im Fotofenster öffnete ein nachlaufender Tipp auf dem iPhone das
 
 ## v311: Produktfotos Kentmere Pan 100, 200, 400
 Freigestellte Fotos (Patrone und Schachtel, bei Pan 400 nur die Schachtel). Pan 200 ersetzt das bisherige Foto.
+
+## v312: Produktfotos Fomapan 100, Fujifilm 200, Lucky C200 (135 und 120), Lucky C400
+Fomapan 100 ersetzt das bisherige Foto. Lucky C200 hat für Mittelformat ein eigenes Schachtelfoto (`SEED_IMG_120`). `filmArt` nimmt als drittes Argument jetzt auch das Format ('bulk' oder '120'); Kühlschrank und Rollenkarten geben es mit.

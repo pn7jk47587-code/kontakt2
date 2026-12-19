@@ -65,7 +65,10 @@ function nowLocal() {
 function frameLabel(f) { return f.index === 0 ? '0' : String(f.index); }
 function camLabel(c) { return c ? `${c.maker} ${c.name}`.trim() : ''; }
 
+// v312: drittes Argument true/'bulk' für Meterware, '120' für Mittelformat (eigenes Schachtelfoto, falls vorhanden)
 async function filmArt(stock, size = 96, bulk = false) {
+  const fmt = bulk === true ? 'bulk' : bulk || ''; bulk = fmt === 'bulk';
+  if (!stock?.photoId && fmt === '120' && SEED_IMG_120[stock?.id]) return `<img class="artimg cut" src="${SEED_IMG_120[stock.id]}" alt="" style="width:${size}px;height:${size}px">`;
   if (stock?.photoId) {
     const u = await U.imgUrl(stock.photoId, true);
     if (u) return `<img class="artimg" src="${u}" alt="" style="width:${size}px;height:${size}px">`;
@@ -138,7 +141,7 @@ async function viewRolls() {
       const small = g === 'entwickelt' && (() => { try { return localStorage.getItem('kb-albumfold-' + r.id) === '1'; } catch (_) { return false; } })();
       html += `<div class="rollcard st-${g}${small ? ' small' : ''}" data-rc="${r.id}">${g === 'entwickelt' ? `<button type="button" class="rcfold" data-rcfold="${r.id}" aria-expanded="${!small}" aria-label="${small ? 'Album aufklappen' : 'Album einklappen'}"><span class="foldchev" aria-hidden="true"></span></button>` : ''}
         <a class="rc-link" href="#/${g === 'entwickelt' ? 'album' : 'rolle'}/${r.id}">
-          <div class="strip">${thumbs.length ? thumbs.map(u => `<img src="${u}" alt="">`).join('') : `<div class="strip-art">${await filmArt(st, 44)}${cam ? await camArt(cam, 56) : ''}${rollIrFilters(r, fr, allFilters).map(f => `<span class="stripfilter" title="${U.esc(filterName(f))}">${filterArt(f, 34)}</span>`).join('')}</div>`}</div>
+          <div class="strip">${thumbs.length ? thumbs.map(u => `<img src="${u}" alt="">`).join('') : `<div class="strip-art">${await filmArt(st, 44, r.format)}${cam ? await camArt(cam, 56) : ''}${rollIrFilters(r, fr, allFilters).map(f => `<span class="stripfilter" title="${U.esc(filterName(f))}">${filterArt(f, 34)}</span>`).join('')}</div>`}</div>
           <div class="rc-body">
             <div class="rc-title">${U.esc(r.title || U.stockLabel(st))}</div>
             <div class="rc-sub">${U.esc(camLabel(cam) || r.camera || '')}${(r.archived ? rollWhen(r) : r.loadedAt) ? ' · ' + U.fmtDate(r.archived ? rollWhen(r) : r.loadedAt) : ''}</div>
@@ -669,7 +672,7 @@ async function viewRoll(id, tab) {
   if (inCam && tab === 'entwicklung') tab = 'bilder';
   view.innerHTML = `
     <div class="rollhead">
-      <div class="rh-art">${await filmArt(stock, 52)}${cam ? await camArt(cam, 66) : ''}${rollIrFilters(roll, await framesOf(roll.id), await getFilters()).map(f => filterArt(f, 38)).join('')}</div>
+      <div class="rh-art">${await filmArt(stock, 52, roll.format)}${cam ? await camArt(cam, 66) : ''}${rollIrFilters(roll, await framesOf(roll.id), await getFilters()).map(f => filterArt(f, 38)).join('')}</div>
       <div class="rh-txt"><b>${U.esc(U.stockLabel(stock))}</b><br><span class="sub2">EI ${U.esc(roll.ei || stock?.boxIso || '?')}${camLabel(cam) || roll.camera ? ' · ' + U.esc(camLabel(cam) || roll.camera) : ''}</span>
         <br><span class="stagebadge st-${roll.status || 'entwurf'}">${STATUS[roll.status || 'entwurf'].label}</span></div>
     </div>
