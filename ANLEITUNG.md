@@ -1183,3 +1183,6 @@ Archivierte Rollen bekommen keinen erfundenen Einlegetag mehr (vorher: Entwicklu
 
 ## v309: Keine automatische Sortierung nach Datum mehr
 Die Sortierung aus v296, v303 und v306 ist abgeschaltet. Alben behalten die Reihenfolge des Hochladens, auch wenn Daten nachgetragen werden. Einmalig (`meta chronofix309`) stellt die App in allen Alben die Reihenfolge des Hochladens wieder her: nach Dateiname der Scans, bei gleichem Namen nach Zeitpunkt des Hinzufügens. Ausgenommen sind Rollen in der Kamera und Rollen, die seit v304 von Hand sortiert wurden. Von Hand sortieren geht weiter.
+
+## v310: Filmtagebuch, Fotos wählen und Kategorien entfernen
+Nach dem Haken im Fotofenster öffnete ein nachlaufender Tipp auf dem iPhone das Fenster ein zweites Mal. Das Fenster schließt jetzt zuerst und sperrt das Plus für 0,7 s, ein zweites Fenster kann nicht entstehen. Jede Kategorie hat oben rechts ein ×: Es entfernt Bewertung, Notiz und Fotos der Kategorie, sie steht danach wieder als Chip unten. Mit Rückgängig.

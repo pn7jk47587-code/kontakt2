@@ -65,7 +65,7 @@ async function viewDiary(stockId) {
   const used = k => d.photos.some(p => p.tag === k) || d.cr[k] != null || (d.cn[k] || '').trim() || d.on.includes(k);
   const cats = [DIARY_SKIN, ...DIARY_TAGS];
   const catCard = ([k, label]) => `<section class="card dcat" data-tag="${k}">
-      <div class="dthead"><h3>${label}</h3></div>
+      <div class="dthead"><h3>${label}</h3><button type="button" class="dcatdel" data-catdel="${k}" aria-label="${label} entfernen">${ART.x}</button></div>
       ${rateHtml(d.cr[k] ?? null, 'cr_' + k)}
       ${strip(d.photos.filter(p => p.tag === k).map(p => p.imgId), 'tag:' + k)}
       <label class="dnote"><span>Notiz</span><textarea rows="1" data-cn="${k}">${U.esc(d.cn[k] || '')}</textarea></label>
@@ -107,6 +107,15 @@ async function viewDiary(stockId) {
   page.addEventListener('click', async e => {
     const t = e.target.closest('button, img[data-img]'); if (!t) return;
     if (t.dataset.on) { d.on.push(t.dataset.on); return keepY(); }
+    // v310: Kategorie wieder entfernen (Bewertung, Notiz und verknüpfte Fotos dieser Kategorie), mit Rückgängig
+    if (t.dataset.catdel) {
+      const k = t.dataset.catdel, before = JSON.parse(JSON.stringify({ p: d.photos, cr: d.cr, cn: d.cn, on: d.on }));
+      const own = d.photos.filter(p => p.tag === k && !p.ref).map(p => p.imgId);
+      d.photos = d.photos.filter(p => p.tag !== k); delete d.cr[k]; delete d.cn[k]; d.on = d.on.filter(x => x !== k);
+      await keepY();
+      U.undo('Kategorie entfernt', async () => { Object.assign(d, { photos: before.p, cr: before.cr, cn: before.cn, on: before.on }); await keepY(); }, async () => { for (const id of own) await deleteImage(id); });
+      return;
+    }
     if (t.dataset.new) { d.dev.push({ id: U.uid(), kind: t.dataset.new, stops: 1, note: '', photos: [], open: true, at: new Date().toISOString() }); U.haptic && U.haptic(10); return keepY(); }
     const en = d.dev.find(x => x.id === t.closest('[data-dev]')?.dataset.dev);
     if (t.dataset.kind && en) { en.kind = t.dataset.kind; en.stops = en.stops || 1; return keepY(); }
@@ -118,6 +127,7 @@ async function viewDiary(stockId) {
       return;
     }
     if (t.dataset.add) {
+      if (Date.now() < (window.__dpUntil || 0) || document.querySelector('.diarypick')) return;   // v310: kein zweites Fenster durch den nachlaufenden Tipp
       const [kind, key] = t.dataset.add.split(':');
       clearTimeout(tmr);
       const cur = kind === 'tag' ? d.photos.filter(p => p.tag === key).map(p => p.imgId) : (d.dev.find(x => x.id === key)?.photos || []);
@@ -194,6 +204,7 @@ function setupDiaryFold(root) {
 
 /* v222: Fotos aus den eigenen Rollen mit diesem Film auswählen. Das Tagebuch speichert nur einen Verweis (ref) auf das Bild. */
 async function openDiaryPicker(stockId, chosenIds, onDone) {
+  if (document.querySelector('.diarypick')) return;
   const rolls = (await DB.all('rolls')).filter(r => r.stockId === stockId).sort((a, b) => String(b.loadedAt || '').localeCompare(String(a.loadedAt || '')));
   const groups = [];
   for (const r of rolls) { const fs = (await framesOf(r.id)).filter(f => f.imgId); if (fs.length) groups.push([r, fs]); }
@@ -216,8 +227,8 @@ async function openDiaryPicker(stockId, chosenIds, onDone) {
     const id = b.dataset.i; chosen.has(id) ? chosen.delete(id) : chosen.add(id);
     U.haptic && U.haptic(8); draw();
   });
-  ov.querySelector('#dpX').onclick = close;
-  ov.querySelector('#dpOk').onclick = async () => { await onDone([...chosen]); close(); };
+  ov.querySelector('#dpX').onclick = e => { e.preventDefault(); window.__dpUntil = Date.now() + 700; close(); };
+  ov.querySelector('#dpOk').onclick = async e => { e.preventDefault(); e.stopPropagation(); window.__dpUntil = Date.now() + 700; const ids = [...chosen]; close(); await onDone(ids); };
   window.addEventListener('hashchange', close, { once: true });
   draw();
 }
