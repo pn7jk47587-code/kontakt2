@@ -1186,3 +1186,6 @@ Die Sortierung aus v296, v303 und v306 ist abgeschaltet. Alben behalten die Reih
 
 ## v310: Filmtagebuch, Fotos wählen und Kategorien entfernen
 Nach dem Haken im Fotofenster öffnete ein nachlaufender Tipp auf dem iPhone das Fenster ein zweites Mal. Das Fenster schließt jetzt zuerst und sperrt das Plus für 0,7 s, ein zweites Fenster kann nicht entstehen. Jede Kategorie hat oben rechts ein ×: Es entfernt Bewertung, Notiz und Fotos der Kategorie, sie steht danach wieder als Chip unten. Mit Rückgängig.
+
+## v311: Produktfotos Kentmere Pan 100, 200, 400
+Freigestellte Fotos (Patrone und Schachtel, bei Pan 400 nur die Schachtel). Pan 200 ersetzt das bisherige Foto.
