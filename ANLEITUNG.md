@@ -1223,3 +1223,7 @@ Nach einem Fenster (etwa „Film entwickeln“) zeichnete iOS die feste Kopfleis
 - Das Fenster „Film entwickeln“ erscheint jetzt mittig statt unten am Rand.
 - Zuerst wählt man Labor oder Selbst. Erst nach „Labor“ erscheinen die eigenen Labore zur Auswahl, dazu Scannen und Abholschein. Gibt es nur ein Labor, ist es schon gewählt.
 - Ein selbst entwickelter Film in Entwicklung öffnet beim Antippen direkt den Reiter Entwicklung.
+
+## v320: Lucky C200 Mittelformat sauber freigestellt
+
+- Die Schachtel von Lucky C200 in 120 hat ein neues Bild ohne Spiegelung und Schattenrand.
