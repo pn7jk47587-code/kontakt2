@@ -1205,3 +1205,7 @@ Nach einem Fenster (etwa „Film entwickeln“) zeichnete iOS die feste Kopfleis
 
 - Freigestellte Bilder für Ferrania Solaris FG Plus 100, Fujifilm Superia 200 und Kodak Retina 200.
 - Neuer Film Coloprint Professional Color Negative 200 (C-41, Kleinbild) mit Bild. Empfindlichkeit laut Patronenaufdruck ASA 200, entwickeln vor 07/2005.
+
+## v317: Neues Bild für Coloprint 200
+
+- Coloprint 200 hat ein neues, sauber freigestelltes Bild. Der Hinweis zum Film nennt jetzt ASA 200 und 12 Aufnahmen laut Patrone.
