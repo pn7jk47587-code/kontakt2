@@ -3139,3 +3139,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .frgrid .frspool { grid-column: 1 / -1; }
 .frexp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .frexp .chip-input { flex: 0 0 72px; width: 72px; padding: 7px 10px; border-radius: 999px; }
+
+/* v319: Entwickeln-Fenster mittig, erst Labor oder selbst */
+.modalbg.mid { align-items: center; padding: 16px; }
+.modalbg.mid > .modal { border-radius: 22px; max-width: 420px; padding-bottom: 16px; }
+.devmode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 12px; }
+.devmode button { display: grid; justify-items: center; gap: 6px; padding: 18px 8px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg2); color: var(--muted, inherit); font: inherit; font-weight: 650; cursor: pointer; }
+.devmode button.on { border-color: var(--teal); background: linear-gradient(180deg, var(--tint), var(--bg2)); color: var(--text); }
+.devmode button:active { transform: scale(.975); }

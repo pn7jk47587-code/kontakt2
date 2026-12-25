@@ -1217,3 +1217,9 @@ Nach einem Fenster (etwa „Film entwickeln“) zeichnete iOS die feste Kopfleis
 - Im Kühlschrank steht die Bildzahl als kleines Etikett am Film.
 - Beim Einlegen eines solchen Films bietet die App nur diese Bildzahl und dieselbe mit einem Bild extra an (z. B. 12 und 12+1).
 - Bei neuen Filmen ohne Kühlschrank gibt es 12 jetzt zusätzlich zu 24 und 36.
+
+## v319: Entwickeln-Fenster mittig, erst Labor oder selbst
+
+- Das Fenster „Film entwickeln“ erscheint jetzt mittig statt unten am Rand.
+- Zuerst wählt man Labor oder Selbst. Erst nach „Labor“ erscheinen die eigenen Labore zur Auswahl, dazu Scannen und Abholschein. Gibt es nur ein Labor, ist es schon gewählt.
+- Ein selbst entwickelter Film in Entwicklung öffnet beim Antippen direkt den Reiter Entwicklung.

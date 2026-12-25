@@ -505,7 +505,7 @@ async function routeView() {
       case 'rolle':
         if (parts[1] === 'neu') return await viewNewRoll(parts[2] === '2' ? 2 : 1);
         if (parts[2] === 'abgabe') return await viewHandover(parts[1]);
-        return await viewRoll(parts[1], parts[2] || 'bilder');
+        return await viewRoll(parts[1], parts[2] || null);
       case 'album': return parts[2] === 'buch' ? await viewAlbumBook(parts[1]) : await viewAlbum(parts[1]);
       case 'foto': return await viewPhoto(parts[1], parts[2]);
       case 'alle-fotos': return await viewAllPhotos();

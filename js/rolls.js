@@ -309,15 +309,19 @@ async function openDevModal(roll, done) {
   const stock = await DB.get('stocks', roll.stockId);
   const labs = await getLabs();
   const ov = document.createElement('div');
-  ov.className = 'modalbg';
+  ov.className = 'modalbg mid';
+  // v319: mittig statt unten angeklebt. Zuerst Labor oder selbst, erst bei Labor die Wahl des Labors.
+  const LAB_IC = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6M4 21h16"/></svg>';
+  const TANK_IC = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M8 3h8v3H8zM6 11h12"/><circle cx="12" cy="16" r="2"/></svg>';
   ov.innerHTML = `
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="devTitle">
+    <div class="modal devmodal" role="dialog" aria-modal="true" aria-labelledby="devTitle">
       <h2 id="devTitle">Film entwickeln</h2>
-      <div class="devopts">
-        ${labs.map(l => `<button type="button" data-o="${l.id}">${U.esc(l.name)}</button>`).join('')}
-        <button type="button" data-o="selbst">Selbst entwickeln</button>
+      <div class="devmode" id="devMode">
+        <button type="button" data-m="labor">${LAB_IC}<span>Labor</span></button>
+        <button type="button" data-m="selbst">${TANK_IC}<span>Selbst</span></button>
       </div>
       <div id="labPart" hidden>
+        <div class="devopts">${labs.map(l => `<button type="button" data-o="${l.id}"${labs.length === 1 ? ' class="on"' : ''}>${U.esc(l.name)}</button>`).join('')}</div>
         <label class="check"><input type="checkbox" id="devScan"> Auch scannen</label>
         <h3 class="sub">Abholschein</h3>
         <div class="row gap" style="padding:0">
@@ -327,27 +331,36 @@ async function openDevModal(roll, done) {
         <img id="slipPrev" class="slipprev" hidden alt="Abholschein">
       </div>
       <div class="modalfoot">
-        <span></span>
+        <button class="closex" id="devX" aria-label="Abbrechen">${ART.x}</button>
         <button class="okbtn" id="devGo" disabled aria-label="Bestätigen">${ART.check}</button>
       </div>
     </div>`;
   document.body.appendChild(ov);
-  let choice = null, slipFile = null;
+  let choice = null, slipFile = null, mode = null;
   const go = ov.querySelector('#devGo');
   const lab = () => labs.find(l => l.id === choice);
   const calc = () => labPrice(roll, stock, ov.querySelector('#devScan').checked, lab());
-  ov.querySelector('.devopts').addEventListener('click', e => {
+  const ready = () => { go.disabled = !(mode === 'selbst' || (mode === 'labor' && lab())); const sc = ov.querySelector('#devScan').closest('label'); sc.hidden = lab()?.mode === 'flat'; };
+  ov.querySelector('#devMode').addEventListener('click', e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    mode = b.dataset.m;
+    ov.querySelectorAll('#devMode button').forEach(x => x.classList.toggle('on', x === b));
+    ov.querySelector('#labPart').hidden = mode !== 'labor';
+    choice = mode === 'labor' ? (labs.length === 1 ? labs[0].id : choice) : 'selbst';
+    if (mode === 'labor' && choice === 'selbst') choice = null;
+    ready();
+  });
+  ov.querySelector('.devopts')?.addEventListener('click', e => {
     const b = e.target.closest('[data-o]'); if (!b) return;
     choice = b.dataset.o;
     ov.querySelectorAll('.devopts button').forEach(x => x.classList.toggle('on', x === b));
-    ov.querySelector('#labPart').hidden = choice === 'selbst';
-    ov.querySelector('#devScan').closest('label').hidden = lab()?.mode === 'flat';
-    go.disabled = false;
+    ready();
   });
   ov.querySelectorAll('.slip').forEach(inp => inp.addEventListener('change', () => {
     slipFile = inp.files[0]; if (!slipFile) return;
     const img = ov.querySelector('#slipPrev'); U.fileToDataUrl(slipFile).then(u => { img.src = u; img.hidden = false; });
   }));
+  ov.querySelector('#devX').addEventListener('click', () => ov.remove());
   const close = () => ov.remove();
   ov.addEventListener('click', e => { if (e.target === ov) close(); });
   go.addEventListener('click', async () => {
@@ -670,6 +683,8 @@ async function viewRoll(id, tab) {
   const inCam = (roll.status || 'entwurf') === 'entwurf';
   const tabs = inCam ? [['bilder', 'Bilder'], ['info', 'Rolle']] : [['bilder', 'Bilder'], ['entwicklung', 'Entwicklung'], ['info', 'Rolle']];
   if (inCam && tab === 'entwicklung') tab = 'bilder';
+  // v319: Selbst entwickelter Film in Entwicklung öffnet zuerst den Reiter Entwicklung
+  if (!tab) tab = roll.status === 'belichtet' && roll.dev?.mode === 'selbst' ? 'entwicklung' : 'bilder';
   view.innerHTML = `
     <div class="rollhead">
       <div class="rh-art">${await filmArt(stock, 52, roll.format)}${cam ? await camArt(cam, 66) : ''}${rollIrFilters(roll, await framesOf(roll.id), await getFilters()).map(f => filterArt(f, 38)).join('')}</div>
