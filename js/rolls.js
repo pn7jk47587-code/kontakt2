@@ -1268,60 +1268,216 @@ async function viewHandover(id) {
 }
 
 /* ---------- Reiter Entwicklung ---------- */
+// v321: Alter des Films mit Belichtungsvorschlag, Labor oder selbst, beim Selbstentwickeln erst das Kit, dann die Bäder mit Timer.
+// Zeiten nur aus Herstellerangaben: Ilford HP5 Plus Datenblatt (EI 400, 20 °C), CineStill Cs41 Anleitung, C-41 Normprozess.
+const DEV_SW_REST = () => [
+  { n: 'Stoppbad', c: '#ffd36b', chem: 'Ilfostop', dil: '1+19', t: 10, temp: 20 },
+  { n: 'Fixierer', c: '#d38cff', chem: 'Rapid Fixer', dil: '1+4', t: 300, temp: 20 },
+  { n: 'Wässern', c: '#6fc3ff', chem: 'Wasser', dil: '', t: 300, temp: 20 },
+  { n: 'Netzmittel', c: '#7fd6b0', chem: 'Ilfotol', dil: '1+200', t: 60, temp: 20 }
+];
+const DEV_B = (chem, dil, t, temp = 20) => ({ n: 'Entwickler', c: '#ff8a4c', chem, dil, t, temp });
+const DEV_EMPTY = list => list.map(b => ({ ...b, chem: '', dil: '', t: 0 }));
+const DEV_KITS = {
+  SW: [
+    { k: 'ID-11', hp5: true, baths: () => [DEV_B('ID-11', 'Stock', 450), ...DEV_SW_REST()] },
+    { k: 'ID-11 1+1', hp5: true, baths: () => [DEV_B('ID-11', '1+1', 780), ...DEV_SW_REST()] },
+    { k: 'D-76', hp5: true, baths: () => [DEV_B('Kodak D-76', 'Stock', 450), ...DEV_SW_REST()] },
+    { k: 'Rodinal', hp5: true, baths: () => [DEV_B('Rodinal', '1+25', 360), ...DEV_SW_REST()] }
+  ],
+  'C-41': [
+    { k: 'Cs41', baths: () => [DEV_B('Cs41 Entwickler', 'Arbeitslösung', 210, 39), { n: 'Bleichfix', c: '#d38cff', chem: 'Cs41 Blix', dil: 'Arbeitslösung', t: 480, temp: 39 }, { n: 'Wässern', c: '#6fc3ff', chem: 'Wasser', dil: '', t: 180, temp: 38 }, { n: 'Stabilisator', c: '#7fd6b0', chem: 'Stabilisator', dil: '', t: 60, temp: 20 }] },
+    { k: 'C-41 Norm', baths: () => [DEV_B('C-41 Entwickler', '', 195, 37.8), { n: 'Bleiche', c: '#d38cff', chem: 'Bleiche', dil: '', t: 390, temp: 38 }, { n: 'Wässern', c: '#6fc3ff', chem: 'Wasser', dil: '', t: 195, temp: 38 }, { n: 'Fixierer', c: '#b58cff', chem: 'Fixierer', dil: '', t: 390, temp: 38 }, { n: 'Wässern', c: '#6fc3ff', chem: 'Wasser', dil: '', t: 195, temp: 38 }, { n: 'Stabilisator', c: '#7fd6b0', chem: 'Stabilisator', dil: '', t: 90, temp: 38 }] }
+  ]
+};
+const DEV_OWN = proc => proc === 'SW' ? DEV_EMPTY([DEV_B('', '', 0), ...DEV_SW_REST()])
+  : proc === 'C-41' ? DEV_EMPTY([DEV_B('', '', 0, 38), { n: 'Bleichfix', c: '#d38cff', temp: 38 }, { n: 'Wässern', c: '#6fc3ff', temp: 38 }, { n: 'Stabilisator', c: '#7fd6b0', temp: 20 }])
+  : [DEV_B('', '', 0)];
+const PEN_IC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>';
+const DEV_ISOS = [6, 8, 10, 12, 16, 20, 25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 3200];
+const devProc = stock => stock?.process === 'C-41' || stock?.process === 'E-6' || stock?.process === 'ECN-2' ? stock.process : (SW_TYPES.includes(stock?.type) ? 'SW' : (stock?.process || 'C-41'));
+const devFmt = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+function devParseT(v) { const m = String(v || '').trim().match(/^(\d+)(?:[:.,](\d{1,2}))?$/); return m ? (+m[1]) * 60 + (+(m[2] || 0)) : 0; }
+// Blenden mehr Licht: je Jahrzehnt nach Ablauf 0,5 (kühl), 1 (unbekannt), 1,5 (warm); Schwarzweiß höchstens +2, Farbe höchstens +3
+function devAdvice(roll, stock) {
+  const exp = roll.expiresAt || roll.fridge?.expiresAt || '';
+  const iso = parseInt(stock?.boxIso || stock?.iso) || 0;
+  if (!exp) return { exp, years: null, stops: null, iso };
+  const [y, m] = exp.split('-').map(Number), years = (Date.now() - new Date(y, m, 0)) / 3.156e10;
+  if (years <= 0) return { exp, years, stops: 0, iso, ei: iso };
+  const per = { kuehl: .5, warm: 1.5 }[roll.storage] ?? 1, sw = devProc(stock) === 'SW';
+  const stops = Math.min(Math.round(years / 10 * per * 2) / 2, sw ? 2 : 3);
+  const ei = iso ? DEV_ISOS.reduce((a, b) => Math.abs(Math.log(b / (iso / 2 ** stops))) < Math.abs(Math.log(a / (iso / 2 ** stops))) ? b : a) : null;
+  return { exp, years, stops, iso, ei };
+}
+
 async function rollDev(body, roll, stock) {
   roll.dev = roll.dev || { mode: 'labor' };
-  const slip = roll.dev.slipId ? await U.imgUrl(roll.dev.slipId) : null;
+  const d = roll.dev, proc = devProc(stock);
+  // Alte Einträge (Entwickler, Zeit usw.) werden zum ersten eigenen Bad
+  if (d.mode === 'selbst' && !d.baths && (d.developer || d.time)) {
+    d.kit = 'own'; d.baths = DEV_OWN(proc); Object.assign(d.baths[0], { chem: d.developer || '', dil: d.dilution || '', temp: d.temp || d.baths[0].temp, t: devParseT(d.time) });
+  }
+  const save = async () => { roll.updatedAt = new Date().toISOString(); await DB.put('rolls', roll); };
+  const slip = d.slipId ? await U.imgUrl(d.slipId) : null;
+  const STORE = [['kuehl', '<path d="M12 2v20M4 7l16 10M20 7L4 17M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/>', 'Kühl'],
+    ['warm', '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>', 'Warm'],
+    ['', '<path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4"/><circle cx="12" cy="18" r=".6" fill="currentColor"/>', 'Unbekannt']];
+  const LAB_IC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6M4 21h16"/></svg>';
+  const TANK_IC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M8 3h8v3H8zM6 11h12"/><circle cx="12" cy="16" r="2"/></svg>';
   body.innerHTML = `
-  <div class="card" id="devform">
-    <div class="seggroup">
-      <label class="seg"><input type="radio" name="mode" value="labor" data-f="dev.mode">Labor</label>
-      <label class="seg"><input type="radio" name="mode" value="selbst" data-f="dev.mode">Selbst entwickelt</label>
+  <div class="card dvage">
+    <label class="fld dvexpf"><span>Haltbar bis</span><span class="dvexp"><input type="month" id="dvExp" value="${U.esc(roll.expiresAt || roll.fridge?.expiresAt || '')}"><span class="dvyrs" id="dvYrs"></span></span></label>
+    <div id="dvOld">
+      <div class="dvstore" id="dvStore" role="radiogroup" aria-label="Gelagert">${STORE.map(([k, p, t]) => `<button type="button" data-s="${k}" role="radio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${p}</svg><span>${t}</span></button>`).join('')}</div>
+      <div class="dvsugg"><div class="dvei"><small>EI</small><span id="dvEi"></span></div><div class="dvruler"><div class="dvr" id="dvRuler"></div><div class="dvl"><span>0</span><span>+1</span><span>+2</span><span>+3</span></div></div></div>
+      <div class="dvchips" id="dvChips"></div>
     </div>
-    <div id="labor">
+  </div>
+  <div class="devmode dvmode" id="dvMode">
+    <button type="button" data-m="labor">${LAB_IC}<span>Labor</span></button>
+    <button type="button" data-m="selbst">${TANK_IC}<span>Selbst</span></button>
+  </div>
+  <div id="dvLab" class="card" hidden>
+    <div id="dvLabF">
       ${field('Labor', 'dev.lab')}
       ${field('Abgegeben am', 'dev.sentAt', { type: 'date' })}
       ${field('Zurück am', 'dev.backAt', { type: 'date' })}
       ${field('Kosten (€)', 'dev.cost', { num: true })}
-      ${field('Push/Pull beim Labor', 'dev.pushPull')}
-      ${field('Scans (Auflösung, Format)', 'dev.scans')}
-      <div class="fld"><span>Abholschein</span>
-        ${slip ? `<img src="${slip}" class="slipprev zoomable" alt="Abholschein">` : '<p class="hint">Kein Foto hinterlegt.</p>'}
-        <label class="btn ghost small">${slip ? 'Foto ersetzen' : 'Foto hinzufügen'}<input type="file" accept="image/*" hidden id="slipUp"></label>
-      </div>
+      ${d.pushPull ? field('Push/Pull beim Labor', 'dev.pushPull') : ''}
+      ${d.scans ? field('Scans (Auflösung, Format)', 'dev.scans') : ''}
     </div>
-    <div id="selbst">
-      ${field('Entwickelt am', 'dev.devDate', { type: 'date' })}
-      ${select('Prozess', 'dev.process', [['', 'bitte wählen'], ['SW', 'Schwarzweiß'], ['C-41', 'C-41'], ['E-6', 'E-6'], ['ECN-2', 'ECN-2']])}
-      ${field('Entwickler', 'dev.developer')}
-      ${field('Verdünnung', 'dev.dilution')}
-      ${field('Menge (ml)', 'dev.volume', { num: true })}
-      ${field('Temperatur (°C)', 'dev.temp', { num: true })}
-      ${field('Entwicklungszeit', 'dev.time')}
-      ${field('Kipprhythmus', 'dev.agitation')}
-      ${field('Stoppbad', 'dev.stop')}
-      ${field('Fixierer und Zeit', 'dev.fixer')}
-      ${field('Wässern / Netzmittel', 'dev.wash')}
-      ${field('Push/Pull', 'dev.pushPull')}
-      ${field('Charge / Ansatz', 'dev.batch')}
+    <div class="dvslip" id="dvSlip" hidden><button type="button" id="dvCopy" aria-label="Kopieren"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg></button><span id="dvSlipTxt"></span></div>
+    <div class="fld"><span>Abholschein</span>
+      ${slip ? `<img src="${slip}" class="slipprev zoomable" alt="Abholschein">` : ''}
+      <label class="btn ghost small">${slip ? 'Foto ersetzen' : 'Foto hinzufügen'}<input type="file" accept="image/*" hidden id="slipUp"></label>
     </div>
+  </div>
+  <div id="dvSelf" hidden>
+    <div class="dvlbl">Kit</div>
+    <div class="dvkits" id="dvKits"></div>
+    <div class="dvchain" id="dvChain"></div>
+    <div class="dvsum" id="dvSum"></div>
+    <div class="card" id="dvSelfF">${field('Entwickelt am', 'dev.devDate', { type: 'date' })}</div>
+  </div>
+  <div class="card" id="dvMore">
     ${field('Gescannt mit', 'dev.scanner')}
     ${area('Notizen zur Entwicklung', 'dev.notes', '')}
   </div>`;
-  const sync = () => {
-    const self = roll.dev.mode === 'selbst';
-    body.querySelector('#labor').hidden = self;
-    body.querySelector('#selbst').hidden = !self;
+  const $ = id => body.querySelector('#' + id);
+  bind($('dvLabF'), roll, 'rolls', () => renderAge()); bind($('dvSelfF'), roll, 'rolls'); bind($('dvMore'), roll, 'rolls');
+
+  const renderAge = () => {
+    const a = devAdvice(roll, stock), old = a.years != null && a.years > 0;
+    $('dvYrs').textContent = a.years == null ? '' : a.years <= 0 ? 'haltbar' : '+' + (a.years < 1 ? '<1' : Math.floor(a.years)) + ' J';
+    $('dvYrs').classList.toggle('ok', a.years != null && a.years <= 0);
+    $('dvOld').hidden = !old;
+    body.querySelectorAll('#dvStore button').forEach(b => { const on = b.dataset.s === (roll.storage || ''); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    if (old) {
+      $('dvEi').textContent = a.ei || '?';
+      $('dvRuler').innerHTML = [.5, 1, 1.5, 2, 2.5, 3].map(v => `<i class="${v <= a.stops ? 'on' : ''}"></i>`).join('');
+      const chips = [];
+      if (a.iso && a.ei) chips.push(`<span class="dvchip">${a.iso} → ${a.ei}</span>`);
+      chips.push(`<span class="dvchip g">${proc} normal</span>`);
+      if (proc === 'SW' && a.stops > 0) chips.push('<span class="dvchip w">Schleier</span>');
+      if (a.years > 15) chips.push('<span class="dvchip w">Belichtungsreihe</span>');
+      if (roll.ei) chips.push(`<span class="dvchip">belichtet EI ${U.esc(roll.ei)}</span>`);
+      $('dvChips').innerHTML = chips.join('');
+    }
+    $('dvSlip').hidden = !old;
+    if (old) $('dvSlipTxt').innerHTML = `${U.esc(U.stockLabel(stock))}<br>abgelaufen ${a.exp.split('-').reverse().join('/')}${roll.ei ? `, belichtet als EI ${U.esc(roll.ei)}` : ''}<br>normal entwickeln, kein Push`;
   };
-  if (stock && !roll.dev.process) roll.dev.process = stock.process;
-  bind(body.querySelector('#devform'), roll, 'rolls', sync);
-  body.addEventListener('change', sync);
+  const renderMode = () => {
+    body.querySelectorAll('#dvMode button').forEach(b => b.classList.toggle('on', b.dataset.m === d.mode));
+    $('dvLab').hidden = d.mode === 'selbst'; $('dvSelf').hidden = d.mode !== 'selbst';
+  };
+  const T = () => (window.__devT && window.__devT.rollId === roll.id) ? window.__devT : null;
+  const renderBaths = () => {
+    const kits = DEV_KITS[proc] || [];
+    $('dvKits').innerHTML = kits.map(k => `<button type="button" class="${d.kit === k.k ? 'on' : ''}" data-k="${U.esc(k.k)}">${U.esc(k.k)}</button>`).join('') +
+      `<button type="button" class="${d.kit === 'own' ? 'on' : ''}" data-k="own" aria-label="Eigenes Kit">${PEN_IC}</button>`;
+    const baths = d.baths || [];
+    if (!d.kit) { $('dvChain').innerHTML = ''; $('dvSum').textContent = ''; return; }
+    const t = T(), a = devAdvice(roll, stock);
+    $('dvChain').innerHTML = baths.map((b, i) => {
+      const run = t && t.i === i, left = run ? Math.max(0, Math.ceil(((t.end || Date.now() + t.left * 1000) - Date.now()) / 1000)) : b.t;
+      return `<div class="dvbath${run ? ' run' : ''}${t && i < t.i ? ' done' : ''}${!b.t ? ' open' : ''}" style="--c:${b.c || '#9fb0ff'}" data-i="${i}">
+        <div class="dvbh">
+          <button type="button" class="dvn" data-open="${i}"><b>${U.esc(b.n || 'Bad')}</b><span>${[b.chem, b.dil, b.temp ? String(b.temp).replace('.', ',') + ' °C' : ''].filter(Boolean).map(U.esc).join(' · ')}</span></button>
+          <span class="dvtm" id="dvTm${i}">${b.t ? devFmt(left) : ''}</span>
+          ${b.t ? `<button type="button" class="dvplay" data-play="${i}" aria-label="${run && t.end ? 'Pause' : 'Start'}">${run && t.end ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>'}</button>` : ''}
+        </div>
+        ${run ? `<div class="dvprog"><i id="dvPg${i}" style="width:${100 - left / b.t * 100}%"></i></div>` : ''}
+        ${i === 0 && b.n === 'Entwickler' && a.stops > 0 ? '<div class="dvchips"><span class="dvchip g">Zeit normal</span></div>' : ''}
+        <div class="dvbe">
+          ${d.kit === 'own' ? `<label class="wide">Bad<input data-e="n" value="${U.esc(b.n || '')}"></label>` : ''}
+          <label class="wide">Chemie<input data-e="chem" value="${U.esc(b.chem || '')}"></label>
+          <label>Verdünnung<input data-e="dil" value="${U.esc(b.dil || '')}"></label>
+          <label>°C<input data-e="temp" inputmode="decimal" value="${b.temp ? String(b.temp).replace('.', ',') : ''}"></label>
+          <label class="wide">Zeit (mm:ss)<input data-e="t" inputmode="numeric" value="${b.t ? devFmt(b.t) : ''}"></label>
+          <button type="button" class="dvdel" data-del="${i}" aria-label="Bad entfernen">${ART.x}</button>
+        </div>
+      </div>`;
+    }).join('') + '<button type="button" class="dvadd" id="dvAdd" aria-label="Bad hinzufügen">+</button>';
+    const tot = baths.reduce((s, b) => s + (b.t || 0), 0);
+    $('dvSum').textContent = tot ? devFmt(tot) : '';
+  };
+  // Timer läuft über die Endzeit weiter, auch wenn die Ansicht neu gezeichnet wird
+  const tick = () => {
+    const t = T(); if (!t || !t.end) return;
+    if (!document.body.contains(body)) { clearInterval(t.iv); t.iv = null; return; }
+    const b = d.baths[t.i], left = Math.max(0, Math.ceil((t.end - Date.now()) / 1000));
+    const tm = body.querySelector('#dvTm' + t.i), pg = body.querySelector('#dvPg' + t.i);
+    if (tm) tm.textContent = devFmt(left); if (pg) pg.style.width = (100 - left / b.t * 100) + '%';
+    if (left <= 0) {
+      clearInterval(t.iv); U.haptic && U.haptic([80, 60, 80]); try { SND.tick(); setTimeout(() => SND.tick(), 220); } catch (_) {}
+      const nx = t.i + 1; window.__devT = nx < d.baths.length ? { rollId: roll.id, i: nx, end: 0, left: d.baths[nx].t } : null;
+      renderBaths();
+    }
+  };
+  const startTick = () => { const t = T(); if (t && t.end) { clearInterval(t.iv); t.iv = setInterval(tick, 250); } };
+
+  renderAge(); renderMode(); renderBaths(); startTick();
+  $('dvExp').addEventListener('change', async e => { roll.expiresAt = e.target.value || null; await save(); renderAge(); renderBaths(); });
+  $('dvStore').addEventListener('click', async e => { const b = e.target.closest('[data-s]'); if (!b) return; roll.storage = b.dataset.s || null; await save(); renderAge(); renderBaths(); });
+  $('dvMode').addEventListener('click', async e => { const b = e.target.closest('[data-m]'); if (!b) return; d.mode = b.dataset.m; if (!d.process) d.process = proc; await save(); renderMode(); });
+  $('dvKits').addEventListener('click', async e => {
+    const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === d.kit) return;
+    const t = T(); if (t) { clearInterval(t.iv); window.__devT = null; }
+    d.kit = b.dataset.k; d.process = proc;
+    d.baths = d.kit === 'own' ? DEV_OWN(proc) : (DEV_KITS[proc] || []).find(k => k.k === d.kit).baths();
+    d.developer = d.baths[0]?.chem || null; d.dilution = d.baths[0]?.dil || null; d.time = d.baths[0]?.t ? devFmt(d.baths[0].t) : null; d.temp = d.baths[0]?.temp || null;
+    await save(); renderBaths();
+  });
+  $('dvChain').addEventListener('click', async e => {
+    const p = e.target.closest('[data-play]');
+    if (p) {
+      const i = +p.dataset.play, t = T();
+      if (t && t.i === i && t.end) { t.left = Math.max(0, (t.end - Date.now()) / 1000); t.end = 0; clearInterval(t.iv); }
+      else if (t && t.i === i) { t.end = Date.now() + t.left * 1000; }
+      else { if (t) clearInterval(t.iv); window.__devT = { rollId: roll.id, i, end: Date.now() + d.baths[i].t * 1000, left: d.baths[i].t }; }
+      renderBaths(); startTick(); return;
+    }
+    const del = e.target.closest('[data-del]');
+    if (del) { const t = T(); if (t) { clearInterval(t.iv); window.__devT = null; } d.baths.splice(+del.dataset.del, 1); await save(); renderBaths(); return; }
+    if (e.target.closest('#dvAdd')) { d.baths = d.baths || []; d.baths.push({ n: 'Bad', c: '#9fb0ff', chem: '', dil: '', t: 0, temp: d.baths.at(-1)?.temp || 20 }); if (d.kit !== 'own') d.kit = 'own'; await save(); renderBaths(); return; }
+    const o = e.target.closest('[data-open]'); if (o) o.closest('.dvbath').classList.toggle('open');
+  });
+  $('dvChain').addEventListener('change', async e => {
+    const inp = e.target.closest('[data-e]'); if (!inp) return;
+    const i = +inp.closest('.dvbath').dataset.i, b = d.baths[i], k = inp.dataset.e, v = inp.value.trim();
+    if (k === 't') b.t = devParseT(v); else if (k === 'temp') b.temp = parseFloat(v.replace(',', '.')) || 0; else b[k] = v;
+    if (i === 0) { d.developer = d.baths[0].chem || null; d.dilution = d.baths[0].dil || null; d.time = d.baths[0].t ? devFmt(d.baths[0].t) : null; d.temp = d.baths[0].temp || null; }
+    await save(); renderBaths();
+    const again = body.querySelector(`.dvbath[data-i="${i}"]`); if (again && k !== 't') again.classList.add('open');
+  });
+  $('dvCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('dvSlipTxt').innerText); U.toast('Kopiert'); } catch (_) {} });
   body.querySelector('.slipprev.zoomable')?.addEventListener('click', e => zoom(e.target.src));
-  body.querySelector('#slipUp').addEventListener('change', async e => {
+  $('slipUp').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     const rec = await U.storeImage(f, 'slip');
-    await deleteImage(roll.dev.slipId); roll.dev.slipId = rec.id; await DB.put('rolls', roll); route();
+    await deleteImage(d.slipId); d.slipId = rec.id; await DB.put('rolls', roll); route();
   });
-  sync();
 }
 
 /* ---------- Reiter Rolle ---------- */

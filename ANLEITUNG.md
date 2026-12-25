@@ -1227,3 +1227,13 @@ Nach einem Fenster (etwa „Film entwickeln“) zeichnete iOS die feste Kopfleis
 ## v320: Lucky C200 Mittelformat sauber freigestellt
 
 - Die Schachtel von Lucky C200 in 120 hat ein neues Bild ohne Spiegelung und Schattenrand.
+
+## v321: Neuer Reiter Entwicklung
+
+- Oben steht „Haltbar bis“ (aus dem Kühlschrank übernommen oder selbst eingetragen) mit den Jahren seit Ablauf.
+- Ist der Film abgelaufen, wählt man die Lagerung: Kühl, Warm oder Unbekannt. Daraus berechnet die App einen Belichtungsvorschlag (EI) mit Blendenleiste: je Jahrzehnt 0,5 Blenden bei kühler, 1 bei unbekannter und 1,5 bei warmer Lagerung, höchstens +2 bei Schwarzweiß und +3 bei Farbe. Dazu Hinweise wie „C-41 normal“, „Schleier“ oder „Belichtungsreihe“.
+- Labor oder Selbst als zwei große Felder.
+- Labor: Labor, Daten, Kosten, Abholschein. Bei abgelaufenem Film ein kopierbarer Zettel für das Labor („abgelaufen …, belichtet als EI …, normal entwickeln, kein Push“).
+- Selbst: Zuerst das Kit. Schwarzweiß: ID-11, ID-11 1+1, D-76, Rodinal. Farbnegativ: Cs41 oder C-41-Normprozess. Mit dem Stift ein eigenes Kit mit leeren Bädern zum Selbsteintragen. Es werden nur Kits zum Prozess des Films angeboten.
+- Die Bäder stehen als Kette mit Chemie, Verdünnung, Temperatur und Zeit. Antippen klappt die Felder zum Bearbeiten auf. Jedes Bad hat einen Timer; am Ende vibriert und tönt es, das nächste Bad steht bereit. Mit + kommt ein weiteres Bad dazu, mit × wird eines entfernt.
+- Vorgabezeiten nur aus Herstellerangaben (Ilford HP5 Plus Datenblatt, CineStill Cs41, C-41-Normprozess).
