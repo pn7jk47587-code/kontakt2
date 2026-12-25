@@ -139,7 +139,7 @@ async function fridgeRow(e, st, { pick = false, on = false } = {}) {
     <span class="frowart">${await filmArt(st, 42, e.format)}</span>
     <span class="frowmain">
       <span class="frowname">${U.esc(st ? U.stockLabel(st) : 'Unbekannter Film')}${exp.tag ? ' ' + exp.tag.replace('exptag', 'exptag inline') : ''}</span>
-      <span class="frowchips"><span>${e.format === 'bulk' ? 'Meterware' : FORMAT_LABEL[e.format] || '?'}</span><span>ISO ${U.esc(st?.isoLabel || st?.boxIso || '?')}</span><span>${kind}</span>${e.spooled ? `<span class="spchip">${e.exposures} Bilder · selbst gespult</span>` : ''}</span>
+      <span class="frowchips"><span>${e.format === 'bulk' ? 'Meterware' : FORMAT_LABEL[e.format] || '?'}</span><span>ISO ${U.esc(st?.isoLabel || st?.boxIso || '?')}</span><span>${kind}</span>${e.spooled ? `<span class="spchip">${e.exposures} Bilder · selbst gespult</span>` : e.exposures ? `<span>${e.exposures} Bilder</span>` : ''}</span>
       <span class="frowsub">${e.format === 'bulk' ? BULK.restText(e) : (e.boughtAt ? ageText(e.boughtAt) : 'Kaufdatum offen') + (e.expiresAt ? ` · haltbar bis ${fmtMonth(e.expiresAt)}` : '')}</span>
       ${e.format === 'bulk' ? `<span class="bulkbar"><i style="width:${Math.round(BULK.restM(e) / Math.max(.1, BULK.totalM(e)) * 100)}%"></i></span>` : ''}
       ${e.format === 'bulk' && !pick && BULK.fits(e, 12) > 0 ? `<span class="spoolbtn">${BULK.IC}<span>Spulen</span></span>` : ''}
@@ -554,7 +554,7 @@ async function openFridgeModal(entry, fromBtn) {
           <div class="stepper"><button type="button" id="frMinus" aria-label="weniger">−</button><span id="frCount">${entry.count}</span><button type="button" id="frPlus" aria-label="mehr">+</button></div>
         </div>
         <label class="fld" id="frLenFld" ${entry.format === 'bulk' ? '' : 'hidden'}><span>Länge (m)</span><input id="frLen" inputmode="decimal" value="${entry.lengthM != null ? String(entry.lengthM).replace('.', ',') : ''}"></label>
-        <label class="fld frspool" id="frSpFld" ${spoolMode ? '' : 'hidden'}><span>Bilder pro Rolle</span><input id="frSp" type="number" inputmode="numeric" min="1" max="99" value="${entry.spooled && entry.exposures ? entry.exposures : ''}"></label>
+        <div class="fld frspool" id="frSpFld" ${entry.format === '135' ? '' : 'hidden'}><span>Bilder pro Rolle</span><div class="frexp" id="frExpC">${[12, 24, 36].map(n => `<button type="button" class="chip${entry.exposures === n ? ' on' : ''}" data-e="${n}">${n}</button>`).join('')}<input id="frSp" type="number" inputmode="numeric" min="1" max="99" class="chip-input" aria-label="Andere Anzahl" value="${entry.exposures && ![12, 24, 36].includes(entry.exposures) ? entry.exposures : ''}"></div></div>
         <label class="fld"><span>Preis (€)</span><input id="frPrice" inputmode="decimal" value="${entry.price != null ? String(entry.price).replace('.', ',') : ''}"></label>
         <label class="fld"><span>Gekauft am</span><input type="date" id="frBought" value="${entry.boughtAt || ''}"></label>
         <label class="fld"><span>Läuft ab</span><input type="month" id="frExp" value="${U.esc(entry.expiresAt || '')}"></label>
@@ -605,6 +605,8 @@ async function openFridgeModal(entry, fromBtn) {
     const b = e.target.closest('[data-s]'); if (!b) return;
     entry.stockId = b.dataset.s;
     ov.querySelectorAll('.fropt').forEach(x => x.classList.toggle('on', x === b));
+    const de = stocks.find(x => x.id === entry.stockId)?.defExp;
+    if (de && entry.format === '135' && !expPick()) ov.querySelectorAll('#frExpC .chip').forEach(x => x.classList.toggle('on', +x.dataset.e === de));
     $('frSave').disabled = false;
     if (entry.format === 'bulk') $('frLen').value = String(BULK.defLen(entry.stockId)).replace('.', ',');
     fillSlot(b);
@@ -614,8 +616,7 @@ async function openFridgeModal(entry, fromBtn) {
     spoolMode = b.dataset.f === 'spool';
     entry.format = spoolMode ? '135' : b.dataset.f;
     $('frLenFld').hidden = entry.format !== 'bulk';
-    $('frSpFld').hidden = !spoolMode;
-    if (spoolMode && !$('frSp').value) setTimeout(() => $('frSp').focus(), 50);
+    $('frSpFld').hidden = entry.format !== '135';
     ov.querySelectorAll('#frFmt .seg').forEach(x => x.classList.toggle('on', x === b));
     filter();
     const chosen = ov.querySelector('.fropt.on');
@@ -623,6 +624,14 @@ async function openFridgeModal(entry, fromBtn) {
     else { const c = ov.querySelector('#frSlot .frowchips span:last-child'); if (c) c.textContent = entry.format === 'bulk' ? 'Meterware' : FORMAT_LABEL[entry.format]; }
   });
   filter();
+  const expPick = () => parseInt($('frSp').value, 10) || +(ov.querySelector('#frExpC .chip.on')?.dataset.e || 0);
+  $('frExpC').addEventListener('click', e => {
+    const b = e.target.closest('[data-e]'); if (!b) return;
+    const on = !b.classList.contains('on');
+    ov.querySelectorAll('#frExpC .chip').forEach(x => x.classList.toggle('on', on && x === b));
+    $('frSp').value = '';
+  });
+  $('frSp').addEventListener('input', () => ov.querySelectorAll('#frExpC .chip').forEach(x => x.classList.remove('on')));
   $('frMinus').addEventListener('click', () => { entry.count = Math.max(1, (entry.count || 1) - 1); $('frCount').textContent = entry.count; });
   $('frPlus').addEventListener('click', () => { entry.count = (entry.count || 0) + 1; $('frCount').textContent = entry.count; });
   const startCount = entry.count || 0;
@@ -632,9 +641,10 @@ async function openFridgeModal(entry, fromBtn) {
     if (entry.format === 'bulk') { const L = parseFloat($('frLen').value.replace(',', '.')); if (!(L > 0)) { U.toast('Länge in Metern eintragen'); return; } entry.lengthM = L; entry.usedM = entry.usedM || 0; }
     else { delete entry.lengthM; }
     // v284: selbst gespulte Patronen ohne eigene Meterware (z. B. geschenkt). Bildzahl wie bei Patronen aus dem Bulk Loader.
-    const sp = parseInt($('frSp').value, 10);
+    // v318: Bildzahl auch für gekaufte Kleinbildpatronen (z. B. alte 12er). Bei „Gespult“ Pflicht, sonst freiwillig.
+    const sp = expPick();
     if (spoolMode) { if (!(sp > 0 && sp < 100)) { U.toast('Bilder pro Rolle eintragen'); return; } entry.spooled = true; entry.exposures = sp; }
-    else if (entry.spooled) { delete entry.spooled; delete entry.exposures; }
+    else { delete entry.spooled; if (entry.format === '135' && sp > 0 && sp < 100) entry.exposures = sp; else delete entry.exposures; }
     if (isNew) entry.bought = entry.count;
     else if (entry.count > startCount) entry.bought = (entry.bought ?? startCount) + (entry.count - startCount);
     entry.boughtAt = $('frBought').value;

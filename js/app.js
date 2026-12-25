@@ -1,5 +1,5 @@
 /* Kontaktbogen: Filmrollen, Bilder, Notizen. Läuft komplett im Browser, Daten in IndexedDB. */
-const SEED_VERSION = 30;   // v317: Coloprint-Hinweis
+const SEED_VERSION = 31;   // v318: Coloprint 12 Bilder
 const view = document.getElementById('view');
 const titleEl = document.getElementById('title');
 const WORDMARK = '<span class="wordmark" aria-label="Lightleak">light<span>leak</span></span>';
@@ -33,6 +33,8 @@ async function boot() {
     }
     const existing = new Set((await DB.all('stocks')).map(s => s.id));
     await DB.putMany('stocks', SEED_STOCKS.filter(s => !existing.has(s.id)));
+    // v318: Coloprint-Hinweis und Bildzahl nachziehen
+    if (meta && meta.v < 31) { const cp = await DB.get('stocks', 'coloprint-200'), sd = SEED_STOCKS.find(s => s.id === 'coloprint-200'); if (cp && sd) { cp.makerNote = sd.makerNote; cp.defExp = 12; await DB.put('stocks', cp); } }
     // Vorerst wieder: Beispielkameras und -objektive beim ersten Start und einmalig nach diesem Update ergänzen. Vorhandene Einträge bleiben unverändert.
     if (!meta || meta.v < 17) await loadSeedGear();
     // Die Hasselblad ist eine 500C, nicht 500C/M (Angabe der Nutzerin). Eigene Umbenennungen bleiben unberührt.

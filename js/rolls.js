@@ -444,7 +444,7 @@ async function wizardStep1(wiz, root = view) {
     <div class="wizfoot"><p class="hint namehint" id="nameHint" hidden>Gib der Rolle noch einen Namen.</p>${NEXT_BTN('next', 'Film in die Kamera legen', true)}</div>`;
   const renderExp = () => {
     const cam = cams.find(c => c.id === wiz.cameraId);
-    // v286: selbst gespulte Patrone aus dem Kühlschrank: nur ihre Bildzahl und dieselbe mit einem Bild extra
+    // v286/v318: Patrone aus dem Kühlschrank mit eingetragener Bildzahl (selbst gespult oder z. B. 12er): nur ihre Bildzahl und dieselbe mit einem Bild extra
     const fe = wiz.fridgeId && root.querySelector(`[data-fridge="${wiz.fridgeId}"]`), spN = fe?.dataset.exp;
     if (spN && wiz.format !== '120') {
       if (![spN, spN + '+1'].includes(wiz.expChoice)) wiz.expChoice = spN;
@@ -558,7 +558,7 @@ function expOptions(wiz, cam) {
   const is120 = wiz.format === '120';
   const n120 = is120 ? framesFor120(cam) : 0;
   // Halbformat: doppelt so viele Bilder wie die Kleinbildrolle. Großformat: Planfilmblätter.
-  const options = is120 ? (n120 ? [String(n120)] : []) : wiz.format === 'half' ? ['48', '72'] : wiz.format === 'gross' ? ['1', '2', '4', '10'] : ['24', '24+1', '36', '36+1'];
+  const options = is120 ? (n120 ? [String(n120)] : []) : wiz.format === 'half' ? ['48', '72'] : wiz.format === 'gross' ? ['1', '2', '4', '10'] : ['12', '24', '24+1', '36', '36+1'];
   const key = wiz.format + (wiz.cameraId || '');
   if (is120) { wiz.expChoice = n120 ? String(n120) : ''; wiz.expFor = key; }
   else if (!wiz.expChoice || wiz.expFor !== key) { wiz.expChoice = wiz.format === 'half' ? '72' : wiz.format === 'gross' ? '2' : '36'; wiz.expFor = key; }

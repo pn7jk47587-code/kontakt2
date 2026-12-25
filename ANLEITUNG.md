@@ -1209,3 +1209,11 @@ Nach einem Fenster (etwa „Film entwickeln“) zeichnete iOS die feste Kopfleis
 ## v317: Neues Bild für Coloprint 200
 
 - Coloprint 200 hat ein neues, sauber freigestelltes Bild. Der Hinweis zum Film nennt jetzt ASA 200 und 12 Aufnahmen laut Patrone.
+
+## v318: Bildzahl für jede Kleinbildpatrone im Kühlschrank
+
+- Beim Hinzufügen oder Bearbeiten eines Kleinbildfilms im Kühlschrank gibt es jetzt „Bilder pro Rolle“ mit 12, 24, 36 oder einer eigenen Zahl. Bei gekauften Patronen ist das freiwillig, bei „Gespult“ weiterhin Pflicht.
+- Coloprint 200 schlägt 12 Bilder automatisch vor.
+- Im Kühlschrank steht die Bildzahl als kleines Etikett am Film.
+- Beim Einlegen eines solchen Films bietet die App nur diese Bildzahl und dieselbe mit einem Bild extra an (z. B. 12 und 12+1).
+- Bei neuen Filmen ohne Kühlschrank gibt es 12 jetzt zusätzlich zu 24 und 36.

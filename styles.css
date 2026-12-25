@@ -3134,3 +3134,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* v315: Kopfleiste als eigene Ebene wie die Tab-Leiste (v267), damit iOS sie nach Fenstern nicht an alter Stelle zeichnet */
 .topbar { transform: translate3d(0, 0, 0); will-change: transform; }
+
+/* v318: Bildzahl im Kühlschrank für jede Kleinbildpatrone */
+.frgrid .frspool { grid-column: 1 / -1; }
+.frexp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.frexp .chip-input { flex: 0 0 72px; width: 72px; padding: 7px 10px; border-radius: 999px; }
