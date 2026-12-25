@@ -1194,3 +1194,6 @@ Freigestellte Fotos (Patrone und Schachtel, bei Pan 400 nur die Schachtel). Pan 
 Fomapan 100 ersetzt das bisherige Foto. Lucky C200 hat für Mittelformat ein eigenes Schachtelfoto (`SEED_IMG_120`). `filmArt` nimmt als drittes Argument jetzt auch das Format ('bulk' oder '120'); Kühlschrank und Rollenkarten geben es mit.
 
 ## v313: Produktfoto Kodak Ektar 100
+
+## v314: Superia 200, Solaris FG Plus 100, Retina 200
+Drei ältere Farbnegativfilme ohne Produktfoto im Katalog: Fujifilm Superia 200 (eingestellt 2017), Ferrania Solaris FG Plus 100 (eingestellt, angekündigte Neuauflage bisher nicht erschienen), Kodak Retina 200 (Aufdruck „Natürliche Farben“, kein Datenblatt gefunden). `SEED_VERSION` 28, damit bestehende Installationen sie bekommen.
