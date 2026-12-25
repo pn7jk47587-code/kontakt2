@@ -1218,11 +1218,19 @@ function growFrom(ov, btn) {
 
 
 // v267: iOS zeichnet die fest stehende Tab-Leiste nach schnellem Scrollen manchmal an alter Stelle. Nach dem Scrollen wird sie neu verankert.
+// v315: dasselbe für die Kopfleiste mit dem Schriftzug. Nach einem Fenster (z. B. „Film entwickeln“) blieb sie beim Scrollen mitten im Bild hängen.
 (() => {
-  const bar = document.getElementById('tabBar'); if (!bar) return;
+  const bar = document.getElementById('tabBar'), head = document.querySelector('.topbar');
   let t = 0;
-  const snap = () => { bar.style.bottom = '0.02px'; requestAnimationFrame(() => { bar.style.bottom = ''; }); };
+  const snap = () => {
+    if (bar) bar.style.bottom = '0.02px';
+    if (head) head.style.top = '0.02px';
+    requestAnimationFrame(() => { if (bar) bar.style.bottom = ''; if (head) head.style.top = ''; });
+  };
   window.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(snap, 120); }, { passive: true });
   window.addEventListener('touchend', () => { clearTimeout(t); t = setTimeout(snap, 200); }, { passive: true });
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', snap);
+  window.addEventListener('hashchange', () => setTimeout(snap, 60));
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', snap); window.visualViewport.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(snap, 120); }); }
+  // Wenn ein Fenster schließt, beide Leisten neu verankern
+  new MutationObserver(ms => { if (ms.some(m => [...m.removedNodes].some(n => n.classList?.contains('modalbg') || n.classList?.contains('cspv')))) setTimeout(snap, 50); }).observe(document.body, { childList: true });
 })();

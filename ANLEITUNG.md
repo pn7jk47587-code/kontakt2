@@ -1197,3 +1197,6 @@ Fomapan 100 ersetzt das bisherige Foto. Lucky C200 hat für Mittelformat ein eig
 
 ## v314: Superia 200, Solaris FG Plus 100, Retina 200
 Drei ältere Farbnegativfilme ohne Produktfoto im Katalog: Fujifilm Superia 200 (eingestellt 2017), Ferrania Solaris FG Plus 100 (eingestellt, angekündigte Neuauflage bisher nicht erschienen), Kodak Retina 200 (Aufdruck „Natürliche Farben“, kein Datenblatt gefunden). `SEED_VERSION` 28, damit bestehende Installationen sie bekommen.
+
+## v315: Kopfleiste bleibt oben
+Nach einem Fenster (etwa „Film entwickeln“) zeichnete iOS die feste Kopfleiste mit dem Schriftzug beim Scrollen manchmal an alter Stelle mitten im Bild. Die Kopfleiste ist jetzt eine eigene Ebene und wird wie die Tab-Leiste (v267) nach dem Scrollen, nach jedem Seitenwechsel und nach dem Schließen eines Fensters neu verankert.
