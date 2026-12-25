@@ -1200,3 +1200,8 @@ Drei ältere Farbnegativfilme ohne Produktfoto im Katalog: Fujifilm Superia 200 
 
 ## v315: Kopfleiste bleibt oben
 Nach einem Fenster (etwa „Film entwickeln“) zeichnete iOS die feste Kopfleiste mit dem Schriftzug beim Scrollen manchmal an alter Stelle mitten im Bild. Die Kopfleiste ist jetzt eine eigene Ebene und wird wie die Tab-Leiste (v267) nach dem Scrollen, nach jedem Seitenwechsel und nach dem Schließen eines Fensters neu verankert.
+
+## v316: Produktbilder für Geschenkfilme, Coloprint 200
+
+- Freigestellte Bilder für Ferrania Solaris FG Plus 100, Fujifilm Superia 200 und Kodak Retina 200.
+- Neuer Film Coloprint Professional Color Negative 200 (C-41, Kleinbild) mit Bild. Empfindlichkeit laut Patronenaufdruck ASA 200, entwickeln vor 07/2005.

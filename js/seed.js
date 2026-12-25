@@ -407,7 +407,7 @@ const SEED_IMG = Object.fromEntries([
   'harman-phoenix125', 'harman-phoenix2', 'harman-red125', 'harman-switch-azure', 'agfa-color400',
   'rollei-ir400', 'optik-opticolour200', 'lomo-purple', 'kodak-portra160', 'kodak-portra400', 'kodak-portra800', 'kodak-colorplus200', 'kodak-gold200', 'kodak-ultramax400', 'orwo-wolfen-nc500', 'lomo-cn800', 'kodak-trix',
   'ilford-delta100', 'ilford-delta3200', 'ilford-delta400', 'ilford-fp4', 'ilford-hp5', 'ilford-panf', 'ilford-sfx200', 'ilford-xp2',
-  'kentmere-100', 'kentmere-200', 'kentmere-400', 'kodak-ektar100', 'fuji-200', 'lucky-c200', 'lucky-c400', 'agfa-apx400', 'kodak-kodacolor100', 'kodak-kodacolor200', 'dealers-v3-50d', 'dealers-v3-200t', 'dealers-v3-250d', 'dealers-v3-500t', 'dealers-xx', 'dealers-plusx'
+  'kentmere-100', 'kentmere-200', 'kentmere-400', 'kodak-ektar100', 'fuji-200', 'lucky-c200', 'lucky-c400', 'agfa-apx400', 'kodak-kodacolor100', 'kodak-kodacolor200', 'ferrania-solaris100', 'fuji-superia200', 'kodak-retina200', 'coloprint-200', 'dealers-v3-50d', 'dealers-v3-200t', 'dealers-v3-250d', 'dealers-v3-500t', 'dealers-xx', 'dealers-plusx'
 ].map(id => [id, 'img/' + id + '.webp']));
 // v312: eigene Schachtel für Mittelformat
 const SEED_IMG_120 = { 'lucky-c200': 'img/lucky-c200-120.webp' };
@@ -494,6 +494,7 @@ SEED_STOCKS.push(
   seedStock('fuji-superia200', 'Fujifilm', 'Superia 200', 'farbneg', 'C-41', 200, ['135'], { makerNote: FUJI_GONE('2017, Nachfolger im Handel war Fujicolor C200'), datasheet: 'https://en.wikipedia.org/wiki/Fujifilm_Superia' }),
   seedStock('ferrania-solaris100', 'Ferrania', 'Solaris FG Plus 100', 'farbneg', 'C-41', 100, ['135'], { makerNote: 'Farbnegativfilm von Ferrania (Italien), auch unter vielen Handelsmarken verkauft. Wird nicht mehr hergestellt. FILM Ferrania kündigte 2013 eine Neuauflage an, die bisher nicht erschienen ist.', datasheet: 'https://www.35mmc.com/30/01/2020/5-frames-with-the-last-roll-of-ferrania-solaris-100-by-andrea-armando/' }),
   seedStock('kodak-retina200', 'Kodak', 'Retina 200', 'farbneg', 'C-41', 200, ['135'], { makerNote: 'Alter Farbnegativfilm von Kodak mit dem Aufdruck „Natürliche Farben“. Wird nicht mehr hergestellt, Datenblatt nicht gefunden.' }),
+  seedStock('coloprint-200', 'Coloprint', 'Professional Color Negative 200', 'farbneg', 'C-41', 200, ['135'], { makerNote: 'Handelsmarke ohne bekannten Hersteller. Aufdruck „Professional Film Color Negative“, entwickeln vor 07/2005. Empfindlichkeit laut Patronenaufdruck ASA 200. Datenblatt nicht gefunden.' }),
   seedStock('fuji-superiaxtra400', 'Fujifilm', 'Superia X-Tra 400', 'farbneg', 'C-41', 400, ['135'], { makerNote: FUJI_GONE('Mitteilung von Fujifilm Japan, April 2024'), datasheet: FUJI_SRC }),
   seedStock('fuji-pro400h', 'Fujifilm', 'Pro 400H', 'farbneg', 'C-41', 400, ['135', '120'], { makerNote: FUJI_GONE('Kleinbild seit Januar 2021, 120 bis Ende 2021'), datasheet: FUJI_SRC }),
   seedStock('lucky-c200', 'Lucky', 'Color C200', 'farbneg', 'C-41', 200, ['135', '120'], { makerNote: 'Erster neuer Farbnegativfilm von China Lucky, seit 2025. Eher körnig, weniger Belichtungsspielraum als Portra.', datasheet: 'https://www.analog.cafe/r/lucky-c200--film-review-p0zm' }),
